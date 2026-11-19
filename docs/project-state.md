@@ -1,0 +1,42 @@
+# Project state
+
+Current focus: the WoW64 (x86) build, then a display inside openSU's activity.
+
+| Capability | State |
+|---|---|
+| FEX `libarm64ecfex.dll` and `libwow64fex.dll` (llvm-mingw 20261117, FEX-2611.1) | verified: build with FEX CI's flags (LTO off) |
+| FEX UnixLib on Android | missing: `shm_open` does not exist in bionic; FEX runs without it |
+| Wine 11.22 for `aarch64-linux-android` with `arm64ec,aarch64` PE | verified on the tablet: `wine cmd /c echo hi` makes the prefix, runs wineboot and prints `hi` |
+| x86-64 console program under Wine + FEX on the tablet | verified: `tests/probe` built x86-64 prints `sizeof(void*)=8 vendor=GenuineIntel arch=9 cpus=8` through `libarm64ecfex.dll` |
+| x86 (WoW64) console program | missing: the build has no `i386` PE DLLs, so `syswow64\ntdll.dll` is not found |
+| Display inside openSU's activity | missing: no graphics driver, `nodrv_CreateWindow` |
+| Vulkan (DXVK) on the device driver | missing |
+| Sound, input | missing |
+| Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv |
+
+## Wine changes (`SomeoneIsWorking/wine`, branch `android`)
+
+- `configure: Link the 64-bit Android preloader as a static PIE.` The Android branch linked every
+  architecture's preloader at `0x7d400000`, inside the low 8G a 64-bit preloader reserves with
+  `MAP_FIXED`, so it unmapped its own code and crashed.
+- `ntdll: Read PE images into anonymous memory on Android.` SELinux denies `execmod`: a private file
+  mapping that was written (relocations, ARM64EC patches) cannot be made executable, on any target
+  SDK. Anonymous memory can.
+- `ntdll: Keep an image's mapped address when it is mapped elsewhere.` wineserver places 64-bit
+  executables at `0x7ff600000000`; the Kirin tablet's kernel has a 39-bit address space, so the
+  image lands elsewhere, and its entry point had kept the server's address.
+
+## Running it on the tablet
+
+The test host app (`tests/host/AndroidManifest.xml`, package
+`io.github.someoneisworking.winehost`) gives `run-as` an app context, where wineserver may bind its
+socket; the adb shell's context may not (Huawei's SELinux). The staged tree goes into its
+`files/wine`, and FEX is chosen per guest architecture in the registry:
+
+    wine reg add "HKLM\Software\Microsoft\Wow64\amd64" /ve /d libarm64ecfex.dll /f
+    wine reg add "HKLM\Software\Microsoft\Wow64\x86" /ve /d libwow64fex.dll /f
+
+Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
+39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.
+
+Baseline: the same game on Wine + FEX on desktop ARM64 Linux.

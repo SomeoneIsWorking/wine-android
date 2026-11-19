@@ -1,0 +1,7 @@
+[submodule "third_party/wine"]
+	path = third_party/wine
+	url = https://github.com/SomeoneIsWorking/wine.git
+	branch = android
+[submodule "third_party/fex"]
+	path = third_party/fex
+	url = https://github.com/FEX-Emu/FEX.git
