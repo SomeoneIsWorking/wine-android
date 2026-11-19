@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: a display inside openSU's activity.
+Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad; blocked by [WoW64 GPU mapping](issues/wow64-gpu-mapping.md).
 
 | Capability | State |
 |---|---|
@@ -9,9 +9,13 @@ Current focus: a display inside openSU's activity.
 | Wine 11.22 for `aarch64-linux-android` with `arm64ec,aarch64,i386` PE | verified on the tablet: `wine cmd /c echo hi` makes the prefix, runs wineboot and prints `hi` |
 | x86-64 console program under Wine + FEX on the tablet | verified: `tests/probe` built x86-64 prints `sizeof(void*)=8 vendor=GenuineIntel arch=9 cpus=8` through `libarm64ecfex.dll` |
 | x86 (WoW64) console program | verified on the tablet: `tests/probe` built x86 prints `sizeof(void*)=4 vendor=GenuineIntel arch=9 cpus=8` through `libwow64fex.dll`; `wineboot -u` fills `syswow64` (888 files) |
-| Display through `wineandroid.drv` in Wine's `WineActivity` | partial: the desktop and taskbar fill the tablet's screen and take touches; top-level program windows (Notepad, Minesweeper) get a rectangle about 23.8 million pixels wide from `NtUserCreateWindowEx` (a 1748x1311 request) and are not seen. The virtual desktop's mapping between its own and the Android display's coordinates is the suspect |
+| Display through `wineandroid.drv` in Wine's `WineActivity` | verified on the MatePad: the desktop fills the screen, takes touches, and Notepad draws with its fonts. Needs FreeType and the staged fonts; without them the caption and menu heights come out as garbage and windows are millions of pixels wide |
+| New prefix | verified: made by the activity, which skips the Mono and Gecko dialogs; `wine.inf` sets FEX for x86 and x86-64, so `syswow64` fills (856 files). A prefix made by `wineboot` from a shell has no display driver and gets broken window metrics (CaptionHeight 128) |
+| Vulkan surfaces (`wineandroid.drv/vulkan.c`) | verified: wined3d's Vulkan renderer creates its D3D9 device and swapchain on the Maleoon 910 |
+| D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
+| 32-bit (WoW64) D3D through wined3d | blocked: [WoW64 GPU mapping](issues/wow64-gpu-mapping.md) |
 | Display inside openSU's activity | missing |
-| Vulkan (DXVK) on the device driver | missing |
+| DXVK on the Maleoon 910 | blocked: no `textureCompressionBC`, `robustness2` or `dualSrcBlend` |
 | Sound, input | missing |
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv |
 
@@ -30,6 +34,16 @@ Current focus: a display inside openSU's activity.
   executables at `0x7ff600000000`; the Kirin tablet's kernel has a 39-bit address space, so the
   image lands elsewhere, and its entry point had kept the server's address.
 
+- `loader: Run x86 and x86-64 code through FEX in ARM64 prefixes.` The 32-bit half of a new prefix
+  is installed by an x86 `rundll32`, which needs FEX before any start script could set it.
+- `wineandroid: Skip the Mono and Gecko install dialogs when the build has neither.`
+- `wineandroid: Add a Vulkan surface driver.` Android's swapchain uses native window operations from
+  Android 8 on (64-bit usage, dataspace, consumer usage, ...), which the ioctl window now forwards. Window
+  creation reaches the UI thread later, and never while a window is hidden, so a client window's
+  buffers go to an `AImageReader` nobody shows until its view has a surface.
+- `wined3d: Accept RGBA-only surfaces and inherited composite alpha.` Android offers neither BGRA
+  swapchains nor opaque composite alpha.
+
 ## Building
 
 `--enable-archs=arm64ec,aarch64,i386` with llvm-mingw's `arm64ec`, `aarch64` and `i686` targets and
@@ -43,10 +57,9 @@ SIGSEGV before any output, until `loader/wine-preloader` is deleted and made aga
 The test host app (`tests/host/AndroidManifest.xml`, package
 `io.github.someoneisworking.winehost`) gives `run-as` an app context, where wineserver may bind its
 socket; the adb shell's context may not (Huawei's SELinux). The staged tree goes into its
-`files/arm64-v8a` and `files/share`, where `WineActivity` looks for it, and FEX is chosen per guest architecture in the registry:
-
-    wine reg add "HKLM\Software\Microsoft\Wow64\amd64" /ve /d libarm64ecfex.dll /f
-    wine reg add "HKLM\Software\Microsoft\Wow64\x86" /ve /d libwow64fex.dll /f
+`files/arm64-v8a` and `files/share`, where `WineActivity` looks for it; `files/prefix/drive_c/winestart.cmd`
+(CRLF) runs at start, and `files/winedebug` sets `WINEDEBUG`. FreeType comes from vcpkg with
+`triplets/arm64-android-dynamic.cmake`.
 
 Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.
