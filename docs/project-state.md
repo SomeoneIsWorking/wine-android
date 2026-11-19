@@ -1,14 +1,14 @@
 # Project state
 
-Current focus: the WoW64 (x86) build, then a display inside openSU's activity.
+Current focus: a display inside openSU's activity.
 
 | Capability | State |
 |---|---|
 | FEX `libarm64ecfex.dll` and `libwow64fex.dll` (llvm-mingw 20261117, FEX-2611.1) | verified: build with FEX CI's flags (LTO off) |
 | FEX UnixLib on Android | missing: `shm_open` does not exist in bionic; FEX runs without it |
-| Wine 11.22 for `aarch64-linux-android` with `arm64ec,aarch64` PE | verified on the tablet: `wine cmd /c echo hi` makes the prefix, runs wineboot and prints `hi` |
+| Wine 11.22 for `aarch64-linux-android` with `arm64ec,aarch64,i386` PE | verified on the tablet: `wine cmd /c echo hi` makes the prefix, runs wineboot and prints `hi` |
 | x86-64 console program under Wine + FEX on the tablet | verified: `tests/probe` built x86-64 prints `sizeof(void*)=8 vendor=GenuineIntel arch=9 cpus=8` through `libarm64ecfex.dll` |
-| x86 (WoW64) console program | missing: the build has no `i386` PE DLLs, so `syswow64\ntdll.dll` is not found |
+| x86 (WoW64) console program | verified on the tablet: `tests/probe` built x86 prints `sizeof(void*)=4 vendor=GenuineIntel arch=9 cpus=8` through `libwow64fex.dll`; `wineboot -u` fills `syswow64` (888 files) |
 | Display inside openSU's activity | missing: no graphics driver, `nodrv_CreateWindow` |
 | Vulkan (DXVK) on the device driver | missing |
 | Sound, input | missing |
@@ -25,6 +25,14 @@ Current focus: the WoW64 (x86) build, then a display inside openSU's activity.
 - `ntdll: Keep an image's mapped address when it is mapped elsewhere.` wineserver places 64-bit
   executables at `0x7ff600000000`; the Kirin tablet's kernel has a 39-bit address space, so the
   image lands elsewhere, and its entry point had kept the server's address.
+
+## Building
+
+`--enable-archs=arm64ec,aarch64,i386` with llvm-mingw's `arm64ec`, `aarch64` and `i686` targets and
+the NDK's `aarch64-linux-android31-clang`. Changing the preloader's flags does not relink it: a tree
+configured before the static-PIE commit keeps an `EXEC` preloader that crashes every run with
+SIGSEGV before any output, until `loader/wine-preloader` is deleted and made again
+(`readelf -h` reads `DYN`).
 
 ## Running it on the tablet
 
