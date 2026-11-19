@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad; blocked by [WoW64 GPU mapping](issues/wow64-gpu-mapping.md).
+Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad: it runs and loads its scenes, but its window stays black.
 
 | Capability | State |
 |---|---|
@@ -13,7 +13,7 @@ Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad; blocked by [Wo
 | New prefix | verified: made by the activity, which skips the Mono and Gecko dialogs; `wine.inf` sets FEX for x86 and x86-64, so `syswow64` fills (856 files). A prefix made by `wineboot` from a shell has no display driver and gets broken window metrics (CaptionHeight 128) |
 | Vulkan surfaces (`wineandroid.drv/vulkan.c`) | verified: wined3d's Vulkan renderer creates its D3D9 device and swapchain on the Maleoon 910 |
 | D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
-| 32-bit (WoW64) D3D through wined3d | blocked: [WoW64 GPU mapping](issues/wow64-gpu-mapping.md) |
+| 32-bit (WoW64) D3D through wined3d | partial: GPU memory maps below 4GB through hardware buffers and Snakebird loads its scenes; nothing shows in its window yet |
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | blocked: no `textureCompressionBC`, `robustness2` or `dualSrcBlend` |
 | Sound, input | missing |
@@ -65,3 +65,9 @@ Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, An
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.
 
 Baseline: the same game on Wine + FEX on desktop ARM64 Linux.
+- `win32u: Map WoW64 host-visible memory through Android hardware buffers.` The Maleoon driver has
+  neither placed maps nor host pointer imports, so a 32-bit process could not reach GPU memory.
+  Host-visible memory is a BLOB `AHardwareBuffer` whose dma-buf win32u maps below 4GB: uncached for
+  coherent types (zero mismatches either way in a 4 MB GPU copy and fill probe, CPU writes as fast as
+  the driver's own mapping), cached with `DMA_BUF_IOCTL_SYNC` on flush and invalidate otherwise.
+  Images get a device-only twin of each host-visible type, since a BLOB buffer cannot back them.
