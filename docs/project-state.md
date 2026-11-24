@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad presents at about 35 fps after its reset, but every frame is black ([snakebird-black-frames](issues/snakebird-black-frames.md)).
+Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad shows its menu at about 36 fps; next is playing a level with touch input.
 
 | Capability | State |
 |---|---|
@@ -13,7 +13,7 @@ Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad presents at abo
 | New prefix | verified: made by the activity, which skips the Mono and Gecko dialogs; `wine.inf` sets FEX for x86 and x86-64, so `syswow64` fills (856 files). A prefix made by `wineboot` from a shell has no display driver and gets broken window metrics (CaptionHeight 128) |
 | Vulkan surfaces (`wineandroid.drv/vulkan.c`) | verified: wined3d's Vulkan renderer creates its D3D9 device and swapchain on the Maleoon 910 |
 | D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
-| D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, 32- and 64-bit; Snakebird's frames are black ([snakebird-black-frames](issues/snakebird-black-frames.md)) |
+| D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | blocked: no `textureCompressionBC`, `robustness2` or `dualSrcBlend` |
 | Sound, input | missing |
@@ -82,3 +82,6 @@ Baseline: the same game on Wine + FEX on desktop ARM64 Linux.
   buffer and auto depth/stencil views were created before the reset unloaded every resource, so their
   Vulkan image views outlived the images; the first draw after any D3D9 `Reset()` lost the device on
   the Maleoon (desktop drivers tolerate it).
+- `wined3d: Resolve a multisampled back buffer before the Vulkan present blit.` `vkCmdBlitImage`
+  takes single-sampled sources only; the Maleoon wrote nothing for a 4x back buffer, so Snakebird's
+  frames were black. The resolve goes through a per-present image the context frees once retired.
