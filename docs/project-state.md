@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad: it runs and loads its scenes, but its window stays black until checked again with the Maleoon shader fixes below.
+Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad stays black because any D3D9 `Reset()` loses the Vulkan device ([d3d9-reset-device-lost](issues/d3d9-reset-device-lost.md)).
 
 | Capability | State |
 |---|---|
@@ -13,7 +13,7 @@ Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad: it runs and lo
 | New prefix | verified: made by the activity, which skips the Mono and Gecko dialogs; `wine.inf` sets FEX for x86 and x86-64, so `syswow64` fills (856 files). A prefix made by `wineboot` from a shell has no display driver and gets broken window metrics (CaptionHeight 128) |
 | Vulkan surfaces (`wineandroid.drv/vulkan.c`) | verified: wined3d's Vulkan renderer creates its D3D9 device and swapchain on the Maleoon 910 |
 | D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
-| D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; Snakebird not yet checked with these fixes |
+| D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; a `Reset()` loses the device ([d3d9-reset-device-lost](issues/d3d9-reset-device-lost.md)) |
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | blocked: no `textureCompressionBC`, `robustness2` or `dualSrcBlend` |
 | Sound, input | missing |
