@@ -12,4 +12,7 @@ Built with AI assistance (Claude and other LLMs).
 
 - `third_party/wine`: our Wine fork (`SomeoneIsWorking/wine`, branch `android`): 11.22 with the Android fixes in `docs/project-state.md`.
 - `third_party/fex`: upstream FEX-Emu, pinned by tag.
+- `third_party/malibridge`: our fork of MaliBridge (`SomeoneIsWorking/MaliBridge`, branch `opensu`,
+  GPL-3.0), whose in-process Vulkan layer emulates the features DXVK needs that the GPU's driver
+  lacks. It is built and installed beside Wine, never copied into this repository.
 - `tests/probe`: an x86 console program that proves translated code ran.

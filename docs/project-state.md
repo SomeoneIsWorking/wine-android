@@ -15,7 +15,8 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
 | D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
-| DXVK on the Maleoon 910 | blocked: no `textureCompressionBC`, `robustness2` or `dualSrcBlend`; MaliBridge emulates all three (`docs/plans/dxvk-feature-emulation.md`) |
+| DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2`. D3D11 through DXVK is untested |
+| Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed |
 | Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
 | Sound | missing |
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
@@ -73,6 +74,13 @@ tarballs (gmp 6.3.0, libtasn1 4.21.0, nettle 3.10.2, GnuTLS 3.8.14; vcpkg's gmp 
 `--without-gnutls`. `libgnutls.so`, `libnettle.so.8`, `libhogweed.so.6`, `libgmp.so` and
 `libtasn1.so` go beside `libfreetype.so` in `files/arm64-v8a/lib`. `make` stops at
 `wineandroid.drv/wine-debug.apk` (`GRADLE=/bin/false`); `make -k` builds everything else.
+
+MaliBridge's layer is built from `third_party/malibridge` with the NDK's CMake toolchain
+(`ANDROID_ABI=arm64-v8a`, `ANDROID_PLATFORM=31`, `ANDROID_STL=c++_static`, Ninja) into
+`build/malibridge`, target `VkLayer_malibridge_compat`, with Khronos Vulkan-Headers v1.4.341 on
+`CMAKE_C_FLAGS`/`CMAKE_CXX_FLAGS` (`-I`), since the fork does not carry them.
+`libVkLayer_malibridge_compat.so` goes beside `libfreetype.so` in `files/arm64-v8a/lib`. DXVK's
+DLLs go beside the game with `WINEDLLOVERRIDES=d3d11,dxgi,d3d9,d3d10core=n,b`.
 
 Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.
