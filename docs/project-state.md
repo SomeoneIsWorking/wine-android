@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: Steam games through fumarole's steamclient on the MatePad. Snakebird signs in to Steam and plays a level with touch and keys; Hades (x64, Vulkan) draws frames, then crashes in its render thread while another thread unmaps the memory block it just mapped.
+Current focus: Steam games through fumarole's steamclient on the MatePad. Snakebird signs in to Steam and plays a level with touch and keys; Hades (x64, Vulkan) draws frames, then crashes when its swapchain goes out of date as its window's view gets a surface (`docs/issues/swapchain-out-of-date-on-surface-switch.md`).
 
 | Capability | State |
 |---|---|
