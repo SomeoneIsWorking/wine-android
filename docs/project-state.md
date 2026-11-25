@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad shows its menu at about 36 fps; next is playing a level with touch input.
+Current focus: Steam games through fumarole's steamclient on the MatePad. Snakebird signs in to Steam and plays a level with touch and keys; Hades (x64, Vulkan) draws frames, then crashes in its render thread while another thread unmaps the memory block it just mapped.
 
 | Capability | State |
 |---|---|
@@ -16,8 +16,12 @@ Current focus: Snakebird (32-bit Unity 4.6, D3D9) on the MatePad shows its menu 
 | D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | blocked: no `textureCompressionBC`, `robustness2` or `dualSrcBlend` |
-| Sound, input | missing |
-| Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv |
+| Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
+| Sound | missing |
+| Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
+| TLS (Schannel through GnuTLS) | verified on the MatePad: fumarole's steamclient connects to a Steam CM over TLS and signs in; root certificates come from `/etc/security/cacerts` |
+| Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet |
+| Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
 
 ## Wine changes (`SomeoneIsWorking/wine`, branch `android`)
 
@@ -59,7 +63,16 @@ The test host app (`tests/host/AndroidManifest.xml`, package
 socket; the adb shell's context may not (Huawei's SELinux). The staged tree goes into its
 `files/arm64-v8a` and `files/share`, where `WineActivity` looks for it; `files/prefix/drive_c/winestart.cmd`
 (CRLF) runs at start, and `files/winedebug` sets `WINEDEBUG`. FreeType comes from vcpkg with
-`triplets/arm64-android-dynamic.cmake`.
+`triplets/arm64-android-dynamic.cmake`. GnuTLS is built from the signed GNU and GnuTLS release
+tarballs (gmp 6.3.0, libtasn1 4.21.0, nettle 3.10.2, GnuTLS 3.8.14; vcpkg's gmp needs
+`autoconf-archive`) with the NDK's `aarch64-linux-android31-clang`, `--host=aarch64-linux-android
+--disable-static --enable-shared` into the same prefix; GnuTLS adds `--with-included-unistring
+--without-p11-kit --without-idn --without-tpm --without-tpm2 --without-brotli --without-zstd
+--without-zlib --without-leancrypto --disable-tests --disable-doc --disable-tools --disable-cxx
+--disable-nls`. Wine is configured with `GNUTLS_CFLAGS`/`GNUTLS_LIBS` from that prefix instead of
+`--without-gnutls`. `libgnutls.so`, `libnettle.so.8`, `libhogweed.so.6`, `libgmp.so` and
+`libtasn1.so` go beside `libfreetype.so` in `files/arm64-v8a/lib`. `make` stops at
+`wineandroid.drv/wine-debug.apk` (`GRADLE=/bin/false`); `make -k` builds everything else.
 
 Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.
