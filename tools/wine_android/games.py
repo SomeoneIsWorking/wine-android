@@ -67,9 +67,11 @@ def winestart(game: Game, renderer: str) -> str:
             lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=b")
     else:
         dxvk_set = renderer.removeprefix("dxvk-")
+        # The fork's ARM64EC build runs natively inside an x64 game
+        folder = "arm64ec" if renderer == "dxvk-fork" and game.arch == "x64" else game.arch
         for dll in game.dlls:
             lines.append(
-                f"copy /y C:\\dxvk\\{dxvk_set}\\{game.arch}\\{dll}.dll C:\\{game.folder}\\ >nul"
+                f"copy /y C:\\dxvk\\{dxvk_set}\\{folder}\\{dll}.dll C:\\{game.folder}\\ >nul"
             )
         lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=n,b")
         lines.append("set DXVK_LOG_PATH=C:\\logs")

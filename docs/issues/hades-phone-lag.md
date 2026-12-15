@@ -52,3 +52,12 @@ core. Wine here is built with ARM64EC (`--enable-archs=arm64ec,aarch64,i386`) an
 already carries ARM64EC guards (`util_bit.h`, `util_hotpatch.h`), so an ARM64EC build of the fork
 (llvm-mingw's `arm64ec-w64-mingw32`, as FEX's DLL is built) would run DXVK natively inside the x64
 game, with Wine's entry thunks on each call from game code.
+
+ARM64EC DXVK (2026-12-16): `tools/wine_android/dxvk.py` builds the fork for `arm64ec` as well, and
+`games.py` gives an x64 game the fork's ARM64EC DLLs; Hades' `C:\Hades\x64\d3d11.dll` matched the
+ARM64EC build on the phone and the game drew its main menu with it. Measured at the main menu, not
+in the House, so not yet a like-for-like comparison with the table above (`scratch/hades/listen1`,
+before the sound fix): `dxvk-cs` 28%, `dxvk-submit` 15%, `dxvk-queue` 12%, the main thread 94%,
+468 frames in 8 s (58 fps), 39 major faults a second. With sound playing (`scratch/hades/listen2`)
+the menu showed 281 frames in 8 s, the main thread at 98% and DXVK's threads near idle. Still open:
+the same measurement in the House.

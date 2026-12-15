@@ -2,7 +2,7 @@
 
     arm64-v8a/bin, arm64-v8a/lib   Wine, FEX's DLLs, FreeType, GnuTLS, MaliBridge's layer
     share/wine                     Wine's data, Wine Mono
-    prefix/drive_c/dxvk/<set>/x64, x32
+    prefix/drive_c/dxvk/<set>/x64, x32 (and arm64ec for the fork)
                                    DXVK builds a game picks from (games.py): 1.10.3, fork
 """
 

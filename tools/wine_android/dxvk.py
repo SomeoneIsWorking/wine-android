@@ -1,4 +1,4 @@
-"""The DXVK fork as Wine PE DLLs (x86 and x64), built with llvm-mingw from the pinned commit.
+"""The DXVK fork as Wine PE DLLs (x86, x64 and ARM64EC), built with llvm-mingw from the pinned commit.
 
 The fork's working tree belongs to whoever is changing it, so the build reads a snapshot of the
 fork's checked-out commit and its submodules, never uncommitted edits.
@@ -18,7 +18,12 @@ SOURCE = BUILD_DIR / "src"
 INSTALL = BUILD_DIR / "install"
 
 # Meson cpu family and llvm-mingw triple for each Windows architecture, by install folder.
-ARCHES = {"x64": ("x86_64", "x86_64-w64-mingw32"), "x32": ("x86", "i686-w64-mingw32")}
+# ARM64EC DLLs load into x64 games and run natively beside the FEX-translated game code.
+ARCHES = {
+    "x64": ("x86_64", "x86_64-w64-mingw32"),
+    "x32": ("x86", "i686-w64-mingw32"),
+    "arm64ec": ("aarch64", "arm64ec-w64-mingw32"),
+}
 
 
 
