@@ -16,8 +16,8 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2` (again on 2026-12-15 from the tool-built stack, signed in through fumarole). blocked for D3D11: with the layer, DXVK 1.10.3 refuses feature levels 10_0 to 11_1 (`Requested feature level not supported`) and Hades' D3D11 build stops on "No GPU Found"; D3D11 games need the fork |
-| Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | partial: DXVK accepts the device; `tests/dxvk-native` clears and draws on the tablet with one failing check (buffer views below the 256-byte offset alignment); BC6H/BC7 are not decoded yet; no game run through Wine yet (`docs/plans/dxvk-feature-fallbacks.md`) |
-| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, llvm-mingw) and installed beside 1.10.3 in `C:\dxvk`; a game picks one per launch (`tools/wine_android/games.py`). In Snakebird (D3D9, x86) and Hades' D3D11 build (x64) the fork's own log names the device's gaps on 2026-12-15 (fork `e34e5deb`): `dualSrcBlend, textureCompressionBC, robustBufferAccess2`; no game draws through it until the device qualifies |
+| Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | partial: DXVK accepts the device; `tests/dxvk-native` clears and draws on the tablet with one failing check (buffer views below the 256-byte offset alignment); BC6H/BC7 are not decoded yet; built-in shaders still write storage images without a format, which the device does not offer (`docs/plans/dxvk-feature-fallbacks.md`) |
+| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, llvm-mingw) and installed beside 1.10.3 in `C:\dxvk`; a game picks one per launch (`tools/wine_android/games.py`). On 2026-12-15 Snakebird (D3D9, x86) draws its menu through the fork with no layer; Hades' D3D11 build reaches its main menu and presents, but every frame is black (`docs/issues/hades-black-on-dxvk-fork.md`); DXVK's HUD draws nothing in either |
 | Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed. win32u reads it from the process's Windows environment, so a launch script clears it for one game: Snakebird on the fork runs without the layer while explorer keeps it |
 | Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
 | Sound | missing |
@@ -52,6 +52,11 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
   swapchains nor opaque composite alpha.
 - `win32u: Read WINE_VULKAN_LAYER from the process environment.` The activity names MaliBridge's
   layer for every process; a game on the DXVK fork must see the driver's own features.
+- `wineandroid: Hide a window surface whose clip region is empty.` A window whose client surface
+  covers it gets an empty clip region, which the driver took as no clip, so the opaque window surface
+  hid the client view of a fullscreen game.
+- `wineandroid: Draw client views opaque.` A Windows client surface is opaque; Android swapchains
+  only offer inherited alpha, so a back buffer with zero alpha was blended away.
 
 ## Building
 

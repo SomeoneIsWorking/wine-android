@@ -140,7 +140,7 @@ def collect(device: Device, name: str, label: str) -> Path:
     (out / "screen.png").write_bytes(shot)
     for path in device.run_as(f"ls {PREFIX}/drive_c/logs 2>/dev/null").split():
         (out / path).write_text(device.run_as(f"cat {PREFIX}/drive_c/logs/{path}"))
-    log = device.run_as("cat files/log 2>/dev/null")
+    log = device.run_as("if [ -f files/log ]; then cat files/log; fi")
     if log:
         (out / "wine.log").write_text(log)
     print(out)

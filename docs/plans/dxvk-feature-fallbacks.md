@@ -187,8 +187,17 @@ on a device without the feature. Left for this step:
   (`tests/vkcaps`), so raw and structured buffers become texel buffers and a view at a smaller
   offset reads from the aligned-down start (`d3d11_draw`: raw load inside a view at byte 128
   reads dword 4). The view binds at the aligned offset and the shader adds the remainder.
-- Hades (D3D11) and Snakebird (D3D9) through Wine with the fork; then the MaliBridge layer, the
-  Wine `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route go, leaving one DXVK.
+- Storage image writes without a format: the device has neither
+  `shaderStorageImageWriteWithoutFormat` nor `VK_KHR_format_feature_flags2`, and built-in shaders
+  write storage images declared without one (validation layer, `VUID-RuntimeSpirv-apiVersion-07954`).
+- Hades (D3D11) through Wine with the fork: it presents black frames
+  (`docs/issues/hades-black-on-dxvk-fork.md`); then the MaliBridge layer, the Wine
+  `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route go, leaving one DXVK.
+
+Done since: built-in shaders take the device's SPIR-V version (1.5 on Vulkan 1.2), demote and
+shared memory zeroing like game shaders (`getDeviceSpirvOptions`), and the presenter picks
+inherited composite alpha where opaque is not offered. Snakebird (D3D9) draws its menu through the
+fork on the tablet with no layer (2026-12-15).
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until then.
 
