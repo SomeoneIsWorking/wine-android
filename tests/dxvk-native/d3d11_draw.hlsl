@@ -1,0 +1,24 @@
+// Shaders for d3d11_draw.cpp; compiled to DXBC by gen_shaders.py.
+
+cbuffer Draw : register(b0)
+{
+    float4 color;
+    float depth;
+    float discardLeft;
+};
+
+// vs_5_0 vs_main
+float4 vs_main(uint id : SV_VertexID) : SV_Position
+{
+    // Counter-clockwise on screen, so back-facing under D3D's defaults.
+    float2 p = float2((id << 1) & 2, id & 2);
+    return float4(p * 2.0 - 1.0, depth, 1.0);
+}
+
+// ps_5_0 ps_main
+float4 ps_main(float4 pos : SV_Position) : SV_Target
+{
+    if (discardLeft > 0.0 && pos.x < 32.0)
+        discard;
+    return color;
+}

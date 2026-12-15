@@ -74,13 +74,26 @@ Order on the Maleoon, one fork commit each:
    extensions (`VK_KHR_synchronization2` and `VK_EXT_inline_uniform_block` on the Maleoon); it
    must then also offer extended dynamic state 1 and 2, which 1.3 has without a feature bit, and
    device commands resolve under their KHR or EXT names.
-3. Vulkan 1.3 core the driver lacks: dynamic rendering through render passes (every pass goes
-   through `DxvkCommandList::cmdBeginRendering`, and pipelines get a compatible render pass from
-   their `VkPipelineRenderingCreateInfo`); extended dynamic state 1 and 2 baked into the pipeline
-   state; `maintenance4`; demote as `OpKill`; workgroup memory zeroed by the built-in shaders;
-   subgroup size control optional; load and store op `NONE` as `LOAD` and `STORE`;
-   `maintenance5`/`6` paths. This restores DXVK 1.x's render-pass and pipeline-state model under
-   DXVK 3's code and is the bulk of the track.
+3. Vulkan 1.3 core the driver lacks, cheapest first, one fork commit each. Several are the
+   fallback upstream DXVK had before it hard-required the feature.
+   - Done: `subgroupSizeControl` and `computeFullSubgroups` are not required; nothing uses them.
+   - Done: without `VK_KHR_load_store_op_none`, untouched attachments load and depth and stencil
+     are accessed together (as before upstream `a26f90e2`).
+   - Done: without `shaderZeroInitializeWorkgroupMemory`, shared memory has no initializer, which
+     is what D3D specifies (dxbc-spirv option, our fork `SomeoneIsWorking/dxbc-spirv`).
+   - Done: without `maintenance4`, memory requirements come from temporary objects (as before
+     `29fa15f1`), and compute shaders declare their workgroup size with literals.
+   - `maintenance6`: legacy bind and push calls, a dummy index buffer for a null one.
+   - `maintenance5`: legacy pipeline flags and buffer usage, real shader modules instead of
+     inline ones, `vkCmdBindIndexBuffer`.
+   - Demote as `OpKill`; SPIR-V 1.5 for 1.2 devices (DXVK and dxbc-spirv emit 1.6, which a 1.2
+     driver need not take; DXVK's feature check does not name this gap).
+   - Extended dynamic state 1 and 2 baked into the pipeline state.
+   - Dynamic rendering through render passes (every pass goes through
+     `DxvkCommandList::cmdBeginRendering`, and pipelines get a compatible render pass from their
+     `VkPipelineRenderingCreateInfo`); store op `NONE` becomes `STORE` there.
+   The last two restore DXVK 1.x's pipeline-state and render-pass model under DXVK 3's code and
+   are the bulk of the track.
 4. The device fallbacks: `textureCompressionBC` (3 above), `multiViewport` (5), `robustness2`,
    `dualSrcBlend` (6), and `shaderInt64`, which only the Maleoon lacks.
 
@@ -88,14 +101,21 @@ The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until step 4 is done.
 
 The tablet refuses the device until every step is in, so a step in 3 or 4 cannot draw there on
 its own: each is first proven drawing on a desktop driver (RADV here) with the feature it replaces
-hidden by a DXVK option, the fallback still chosen from the reported features, then on the tablet
-once the device qualifies.
+hidden by `dxvk.hideFeatures` (a comma list of the names DXVK logs), the fallback still chosen
+from the reported features, then on the tablet once the device qualifies. On RADV each step runs
+`tests/dxvk-native/d3d11_draw.cpp` with and without the feature hidden, under the Khronos
+validation layer with synchronization validation, and must pass with no validation message; on
+the tablet DXVK's list of missing features must get shorter.
 
 `tests/dxvk-native/d3d11_clear.cpp` checks each step on the tablet without Wine: the fork built
 as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
 `system = 'android'`, `-Dnative_wayland=enabled` and the other WSIs disabled; the Wayland WSI is
 header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DRIVER=Wayland`.
-It clears a render target and reads one pixel back, and DXVK logs why a device is refused.
+It clears a render target and reads one pixel back, and DXVK logs why a device is refused. `d3d11_draw.cpp` draws
+known scenes and checks pixels: depth test and write, cull mode, discard, a 4x MSAA resolve and
+groupshared memory in compute. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
+`d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
+through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
 
 ## Proof
 

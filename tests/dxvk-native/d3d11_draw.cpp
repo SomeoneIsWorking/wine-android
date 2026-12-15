@@ -1,0 +1,306 @@
+// Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
+// depth test and write, cull mode, discard, an MSAA resolve and groupshared memory in compute.
+// Prints one PASS or FAIL line per check; exits nonzero on any failure.
+#include <cstdio>
+#include <cstring>
+
+#include <d3d11.h>
+
+#include "d3d11_draw_shaders.h"
+
+namespace {
+
+constexpr UINT Size = 64;
+
+constexpr unsigned Black = 0xff000000u;
+constexpr unsigned Red = 0xff0000ffu;
+constexpr unsigned Green = 0xff00ff00u;
+constexpr unsigned Blue = 0xffff0000u;
+constexpr unsigned White = 0xffffffffu;
+constexpr unsigned Yellow = 0xff00ffffu;
+
+struct DrawConstants {
+    float color[4];
+    float depth;
+    float discardLeft;
+    float pad[2];
+};
+
+class Harness {
+public:
+    bool init()
+    {
+        D3D_FEATURE_LEVEL level = {};
+        HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
+                                       D3D11_SDK_VERSION, &m_device, &level, &m_context);
+        std::printf("D3D11CreateDevice hr=0x%08x level=0x%x\n", unsigned(hr), unsigned(level));
+        if (FAILED(hr)) {
+            return false;
+        }
+
+        m_target = createTarget(1);
+        m_device->CreateRenderTargetView(m_target, nullptr, &m_rtv);
+
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = Size;
+        desc.Height = Size;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+        m_device->CreateTexture2D(&desc, nullptr, &m_depth);
+        m_device->CreateDepthStencilView(m_depth, nullptr, &m_dsv);
+
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        m_device->CreateTexture2D(&desc, nullptr, &m_staging);
+
+        D3D11_BUFFER_DESC cb = {};
+        cb.ByteWidth = sizeof(DrawConstants);
+        cb.Usage = D3D11_USAGE_DYNAMIC;
+        cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        m_device->CreateBuffer(&cb, nullptr, &m_constants);
+
+        m_device->CreateVertexShader(vs_main, sizeof(vs_main), nullptr, &m_vs);
+        m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
+        m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
+
+        D3D11_VIEWPORT viewport = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
+        m_context->RSSetViewports(1, &viewport);
+        m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        m_context->VSSetShader(m_vs, nullptr, 0);
+        m_context->PSSetShader(m_ps, nullptr, 0);
+        m_context->VSSetConstantBuffers(0, 1, &m_constants);
+        m_context->PSSetConstantBuffers(0, 1, &m_constants);
+        return m_vs && m_ps && m_cs;
+    }
+
+    void depthTest()
+    {
+        bind(m_rtv, m_dsv);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        m_context->ClearDepthStencilView(m_dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(true, D3D11_COMPARISON_LESS, true);
+        draw(1.0f, 0.0f, 0.0f, 0.5f, false);
+        draw(0.0f, 1.0f, 0.0f, 0.7f, false);
+        check("depth less keeps the nearer draw", pixel(m_target, 48, 32), Red);
+
+        setDepth(true, D3D11_COMPARISON_GREATER, false);
+        draw(0.0f, 0.0f, 1.0f, 0.3f, false);
+        check("depth greater rejects a nearer draw", pixel(m_target, 48, 32), Red);
+    }
+
+    void cullTest()
+    {
+        bind(m_rtv, m_dsv);
+        setDepth(true, D3D11_COMPARISON_LESS, true);
+        setRasterizer(D3D11_CULL_BACK);
+        draw(1.0f, 1.0f, 1.0f, 0.1f, false);
+        check("cull back drops a back-facing draw", pixel(m_target, 48, 32), Red);
+
+        setRasterizer(D3D11_CULL_FRONT);
+        draw(1.0f, 1.0f, 1.0f, 0.1f, false);
+        check("cull front keeps a back-facing draw", pixel(m_target, 48, 32), White);
+    }
+
+    void discardTest()
+    {
+        bind(m_rtv, nullptr);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
+        draw(1.0f, 1.0f, 0.0f, 0.5f, true);
+        check("discard leaves the left half", pixel(m_target, 8, 32), Black);
+        check("discard draws the right half", pixel(m_target, 48, 32), Yellow);
+    }
+
+    void resolveTest()
+    {
+        ID3D11Texture2D *msaa = createTarget(4);
+        ID3D11RenderTargetView *rtv = nullptr;
+        m_device->CreateRenderTargetView(msaa, nullptr, &rtv);
+        bind(rtv, nullptr);
+        clear(rtv, 0.0f, 0.0f, 1.0f);
+        check("4x clear resolves", resolvedPixel(msaa), Blue);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
+        draw(0.0f, 1.0f, 0.0f, 0.5f, false);
+        check("4x draw resolves", resolvedPixel(msaa), Green);
+        rtv->Release();
+        msaa->Release();
+    }
+
+    void computeTest()
+    {
+        D3D11_BUFFER_DESC desc = {};
+        desc.ByteWidth = 64 * 4;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+        ID3D11Buffer *buffer = nullptr;
+        m_device->CreateBuffer(&desc, nullptr, &buffer);
+
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.MiscFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ID3D11Buffer *staging = nullptr;
+        m_device->CreateBuffer(&desc, nullptr, &staging);
+
+        D3D11_UNORDERED_ACCESS_VIEW_DESC uav = {};
+        uav.Format = DXGI_FORMAT_R32_TYPELESS;
+        uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        uav.Buffer.NumElements = 64;
+        uav.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+        ID3D11UnorderedAccessView *view = nullptr;
+        m_device->CreateUnorderedAccessView(buffer, &uav, &view);
+
+        m_context->CSSetShader(m_cs, nullptr, 0);
+        m_context->CSSetUnorderedAccessViews(0, 1, &view, nullptr);
+        m_context->Dispatch(1, 1, 1);
+        m_context->CopyResource(staging, buffer);
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        m_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
+        const auto *values = static_cast<const unsigned *>(mapped.pData);
+        check("groupshared value reaches thread 0", values[0], 42u);
+        check("groupshared value reaches thread 63", values[63], 42u + 63u);
+        m_context->Unmap(staging, 0);
+
+        view->Release();
+        staging->Release();
+        buffer->Release();
+    }
+
+    int failures() const
+    {
+        return m_failures;
+    }
+
+private:
+    ID3D11Texture2D *createTarget(UINT samples)
+    {
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = Size;
+        desc.Height = Size;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = samples;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+        ID3D11Texture2D *texture = nullptr;
+        m_device->CreateTexture2D(&desc, nullptr, &texture);
+        return texture;
+    }
+
+    void bind(ID3D11RenderTargetView *rtv, ID3D11DepthStencilView *dsv)
+    {
+        m_context->OMSetRenderTargets(1, &rtv, dsv);
+    }
+
+    void clear(ID3D11RenderTargetView *rtv, float r, float g, float b)
+    {
+        const float color[4] = {r, g, b, 1.0f};
+        m_context->ClearRenderTargetView(rtv, color);
+    }
+
+    void setRasterizer(D3D11_CULL_MODE cull)
+    {
+        D3D11_RASTERIZER_DESC desc = {};
+        desc.FillMode = D3D11_FILL_SOLID;
+        desc.CullMode = cull;
+        desc.DepthClipEnable = TRUE;
+        ID3D11RasterizerState *state = nullptr;
+        m_device->CreateRasterizerState(&desc, &state);
+        m_context->RSSetState(state);
+        state->Release();
+    }
+
+    void setDepth(bool enable, D3D11_COMPARISON_FUNC func, bool write)
+    {
+        D3D11_DEPTH_STENCIL_DESC desc = {};
+        desc.DepthEnable = enable;
+        desc.DepthFunc = func;
+        desc.DepthWriteMask = write ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
+        ID3D11DepthStencilState *state = nullptr;
+        m_device->CreateDepthStencilState(&desc, &state);
+        m_context->OMSetDepthStencilState(state, 0);
+        state->Release();
+    }
+
+    void draw(float r, float g, float b, float depth, bool discardLeft)
+    {
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        m_context->Map(m_constants, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+        DrawConstants constants = {{r, g, b, 1.0f}, depth, discardLeft ? 1.0f : 0.0f, {}};
+        std::memcpy(mapped.pData, &constants, sizeof(constants));
+        m_context->Unmap(m_constants, 0);
+        m_context->Draw(3, 0);
+    }
+
+    unsigned pixel(ID3D11Texture2D *texture, UINT x, UINT y)
+    {
+        m_context->CopyResource(m_staging, texture);
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        m_context->Map(m_staging, 0, D3D11_MAP_READ, 0, &mapped);
+        const auto *row = static_cast<const unsigned char *>(mapped.pData) + y * mapped.RowPitch;
+        unsigned value = 0;
+        std::memcpy(&value, row + x * 4, sizeof(value));
+        m_context->Unmap(m_staging, 0);
+        return value;
+    }
+
+    unsigned resolvedPixel(ID3D11Texture2D *msaa)
+    {
+        ID3D11Texture2D *resolved = createTarget(1);
+        m_context->ResolveSubresource(resolved, 0, msaa, 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+        unsigned value = pixel(resolved, 32, 32);
+        resolved->Release();
+        return value;
+    }
+
+    void check(const char *what, unsigned got, unsigned expected)
+    {
+        const bool pass = got == expected;
+        std::printf("%s %s: 0x%08x (expected 0x%08x)\n", pass ? "PASS" : "FAIL", what, got,
+                    expected);
+        m_failures += pass ? 0 : 1;
+    }
+
+    ID3D11Device *m_device = nullptr;
+    ID3D11DeviceContext *m_context = nullptr;
+    ID3D11Texture2D *m_target = nullptr;
+    ID3D11RenderTargetView *m_rtv = nullptr;
+    ID3D11Texture2D *m_depth = nullptr;
+    ID3D11DepthStencilView *m_dsv = nullptr;
+    ID3D11Texture2D *m_staging = nullptr;
+    ID3D11Buffer *m_constants = nullptr;
+    ID3D11VertexShader *m_vs = nullptr;
+    ID3D11PixelShader *m_ps = nullptr;
+    ID3D11ComputeShader *m_cs = nullptr;
+    int m_failures = 0;
+};
+
+} // namespace
+
+int main()
+{
+    Harness harness;
+    if (!harness.init()) {
+        return 1;
+    }
+    harness.depthTest();
+    harness.cullTest();
+    harness.discardTest();
+    harness.resolveTest();
+    harness.computeTest();
+    std::printf("%d failures\n", harness.failures());
+    return harness.failures() == 0 ? 0 : 1;
+}
