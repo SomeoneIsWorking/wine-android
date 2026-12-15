@@ -15,6 +15,11 @@ build serves Mali, PowerVR, Xclipse, Adreno vendor drivers and the Maleoon.
 The player, 2026-12-15 (Fedora): the aim is the latest DXVK playing Windows games on the tablet
 (BKY-W09, Maleoon 910), end to end through Wine, not only the device qualifying.
 
+The player, the same day: no separate bridge layer. What the tablet's driver lacks is handled inside
+the latest DXVK (the fork, on upstream's newest release, v3.2.1 now), not by MaliBridge's Vulkan
+layer beside it. Once the fork runs games on the tablet, MaliBridge's layer, Wine's
+`WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route are removed, leaving one DXVK.
+
 ## What current drivers lack
 
 DXVK 3.1's required core features and extensions against the Mali driver profiles players'
