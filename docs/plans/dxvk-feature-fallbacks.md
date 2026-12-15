@@ -93,7 +93,15 @@ Order on the Maleoon, one fork commit each:
      built-in GLSL targets Vulkan 1.2 everywhere). DXVK's feature check does not name this gap.
    - Done: without demote, discard is `OpKill` in a selection of its own (dxbc-spirv), which ends
      derivatives in the quad as DXVK 1.x did.
-   - Extended dynamic state 1 and 2 baked into the pipeline state.
+   - Done: without extended dynamic state 2, the depth bias enable is pipeline state.
+   - Done: without extended dynamic state 1, the viewport count, cull mode and front face, the
+     depth and stencil tests and ops, the depth bounds test enable and the vertex strides are
+     pipeline state, and vertex buffers bind through `vkCmdBindVertexBuffers`. The context
+     derives the depth-stencil state in one place and sends it to the command buffer or the
+     pipeline key; stencil masks and reference and the depth bounds stay dynamic. Graphics
+     pipeline libraries need both features. A core 1.3 device records both as supported in
+     their extension feature structs, so `dxvk.hideFeatures` can hide them on RADV, and the
+     device leaves their commands unloaded when they are off, so a missed call fails at once.
    - Dynamic rendering through render passes (every pass goes through
      `DxvkCommandList::cmdBeginRendering`, and pipelines get a compatible render pass from their
      `VkPipelineRenderingCreateInfo`); store op `NONE` becomes `STORE` there.
@@ -109,12 +117,11 @@ On 2026-12-15, after these steps, DXVK on the tablet names what is still missing
     dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
-Each of these is larger than the steps before it, one or more sessions apiece:
+Extended dynamic state 1 and 2 have since been done (above); the tablet then names
+`dualSrcBlend`, `shaderInt64`, `textureCompressionBC`, `dynamicRendering`, `robustBufferAccess2`
+and `nullDescriptor`. The rest are each larger than the
+steps before them, one or more sessions apiece:
 
-- Extended dynamic state 1 and 2: the dynamic states DXVK 3 sets on the command buffer (cull
-  mode, front face, topology, depth and stencil state, viewport and scissor counts, vertex
-  strides, rasterizer discard, depth bias and primitive restart enables) join the graphics
-  pipeline state key, and the context binds a new pipeline where it now sets the state.
 - Dynamic rendering: render pass and framebuffer objects made from the rendering info at
   `cmdBeginRendering`, and pipelines created against a compatible render pass.
 - `robustness2`: dummy resources for null descriptors in each binding model, and vertex fetch
@@ -130,7 +137,8 @@ The tablet refuses the device until every step is in, so a step in 3 or 4 cannot
 its own: each is first proven drawing on a desktop driver (RADV here) with the feature it replaces
 hidden by `dxvk.hideFeatures` (a comma list of the names DXVK logs), the fallback still chosen
 from the reported features, then on the tablet once the device qualifies. On RADV each step runs
-`tests/dxvk-native/d3d11_draw.cpp` with and without the feature hidden, under the Khronos
+`tests/dxvk-native/d3d11_draw.cpp` with and without the feature hidden (with the features that
+depend on it, such as `graphicsPipelineLibrary`, hidden too while the step is half done), under the Khronos
 validation layer with synchronization validation and `dxvk.numCompilerThreads = 1`, and must pass
 with no validation message; on the tablet DXVK's list of missing features must get shorter. The
 validation layer (Fedora's) crashes now and then inside its SPIR-V parsing while DXVK compiles
@@ -141,8 +149,9 @@ as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
 `system = 'android'`, `-Dnative_wayland=enabled` and the other WSIs disabled; the Wayland WSI is
 header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DRIVER=Wayland`.
 It clears a render target and reads one pixel back, and DXVK logs why a device is refused. `d3d11_draw.cpp` draws
-known scenes and checks pixels: depth test and write, cull mode, discard, a 4x MSAA resolve, two
-viewports with a vertex shader that selects one, and groupshared memory in compute. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
+known scenes and checks pixels: depth test and write, depth bias, stencil test and write, cull
+mode, discard, a strided vertex buffer, a 4x MSAA resolve, two viewports with a vertex shader
+that selects one, and groupshared memory in compute. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
 `d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
 through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
 

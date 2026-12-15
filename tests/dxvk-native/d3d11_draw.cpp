@@ -1,5 +1,6 @@
 // Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
-// depth test and write, cull mode, discard, an MSAA resolve, two viewports with a shader that
+// depth test and write, depth bias, stencil test and write, cull mode, discard, vertices from a
+// strided vertex buffer, an MSAA resolve, two viewports with a shader that
 // selects one, and groupshared memory in compute.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
 #include <cstdio>
@@ -69,6 +70,11 @@ public:
 
         m_device->CreateVertexShader(vs_main, sizeof(vs_main), nullptr, &m_vs);
         m_device->CreateVertexShader(vs_viewport, sizeof(vs_viewport), nullptr, &m_vsViewport);
+        m_device->CreateVertexShader(vs_buffer, sizeof(vs_buffer), nullptr, &m_vsBuffer);
+
+        const D3D11_INPUT_ELEMENT_DESC element = {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0,
+                                                  D3D11_INPUT_PER_VERTEX_DATA, 0};
+        m_device->CreateInputLayout(&element, 1, vs_buffer, sizeof(vs_buffer), &m_layout);
         m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
 
@@ -79,7 +85,7 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_vsViewport && m_ps && m_cs;
+        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_cs;
     }
 
     void depthTest()
@@ -96,6 +102,41 @@ public:
         setDepth(true, D3D11_COMPARISON_GREATER, false);
         draw(0.0f, 0.0f, 1.0f, 0.3f, false);
         check("depth greater rejects a nearer draw", pixel(m_target, 48, 32), Red);
+    }
+
+    void depthBiasTest()
+    {
+        bind(m_rtv, m_dsv);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        m_context->ClearDepthStencilView(m_dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(true, D3D11_COMPARISON_LESS, true);
+        draw(1.0f, 0.0f, 0.0f, 0.5f, false);
+        setRasterizer(D3D11_CULL_NONE, -1000);
+        draw(0.0f, 1.0f, 0.0f, 0.5f, false);
+        check("negative depth bias pulls an equal draw in front", pixel(m_target, 48, 32), Green);
+
+        setRasterizer(D3D11_CULL_NONE);
+        draw(0.0f, 0.0f, 1.0f, 0.5f, false);
+        check("without depth bias an equal draw stays behind", pixel(m_target, 48, 32), Green);
+    }
+
+    void stencilTest()
+    {
+        bind(m_rtv, m_dsv);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        m_context->ClearDepthStencilView(m_dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+        setRasterizer(D3D11_CULL_NONE);
+        setStencil(D3D11_COMPARISON_ALWAYS, D3D11_STENCIL_OP_REPLACE, 1);
+        draw(1.0f, 0.0f, 0.0f, 0.5f, false);
+        setStencil(D3D11_COMPARISON_EQUAL, D3D11_STENCIL_OP_KEEP, 0);
+        draw(0.0f, 1.0f, 0.0f, 0.5f, false);
+        check("stencil equal to 0 rejects where 1 was written", pixel(m_target, 48, 32), Red);
+
+        setStencil(D3D11_COMPARISON_EQUAL, D3D11_STENCIL_OP_KEEP, 1);
+        draw(0.0f, 0.0f, 1.0f, 0.5f, false);
+        check("stencil equal to 1 passes where 1 was written", pixel(m_target, 48, 32), Blue);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
     }
 
     void cullTest()
@@ -120,6 +161,36 @@ public:
         draw(1.0f, 1.0f, 0.0f, 0.5f, true);
         check("discard leaves the left half", pixel(m_target, 8, 32), Black);
         check("discard draws the right half", pixel(m_target, 48, 32), Yellow);
+    }
+
+    void vertexBufferTest()
+    {
+        // Each vertex is a position followed by padding the layout skips.
+        const float vertices[] = {-1.0f, -1.0f, 9.0f, 9.0f, -1.0f, 3.0f, 9.0f, 9.0f,
+                                  3.0f,  -1.0f, 9.0f, 9.0f};
+        D3D11_BUFFER_DESC desc = {};
+        desc.ByteWidth = sizeof(vertices);
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        const D3D11_SUBRESOURCE_DATA data = {vertices, 0, 0};
+        ID3D11Buffer *buffer = nullptr;
+        m_device->CreateBuffer(&desc, &data, &buffer);
+
+        bind(m_rtv, nullptr);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
+        const UINT stride = 4 * sizeof(float);
+        const UINT offset = 0;
+        m_context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
+        m_context->IASetInputLayout(m_layout);
+        m_context->VSSetShader(m_vsBuffer, nullptr, 0);
+        draw(0.0f, 1.0f, 0.0f, 0.5f, false);
+        check("strided vertex buffer draws the triangle", pixel(m_target, 56, 56), Green);
+
+        m_context->VSSetShader(m_vs, nullptr, 0);
+        m_context->IASetInputLayout(nullptr);
+        buffer->Release();
     }
 
     void resolveTest()
@@ -238,11 +309,12 @@ private:
         m_context->ClearRenderTargetView(rtv, color);
     }
 
-    void setRasterizer(D3D11_CULL_MODE cull)
+    void setRasterizer(D3D11_CULL_MODE cull, INT depthBias = 0)
     {
         D3D11_RASTERIZER_DESC desc = {};
         desc.FillMode = D3D11_FILL_SOLID;
         desc.CullMode = cull;
+        desc.DepthBias = depthBias;
         desc.DepthClipEnable = TRUE;
         ID3D11RasterizerState *state = nullptr;
         m_device->CreateRasterizerState(&desc, &state);
@@ -259,6 +331,20 @@ private:
         ID3D11DepthStencilState *state = nullptr;
         m_device->CreateDepthStencilState(&desc, &state);
         m_context->OMSetDepthStencilState(state, 0);
+        state->Release();
+    }
+
+    void setStencil(D3D11_COMPARISON_FUNC func, D3D11_STENCIL_OP passOp, UINT ref)
+    {
+        D3D11_DEPTH_STENCIL_DESC desc = {};
+        desc.StencilEnable = TRUE;
+        desc.StencilReadMask = 0xff;
+        desc.StencilWriteMask = 0xff;
+        desc.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, passOp, func};
+        desc.BackFace = desc.FrontFace;
+        ID3D11DepthStencilState *state = nullptr;
+        m_device->CreateDepthStencilState(&desc, &state);
+        m_context->OMSetDepthStencilState(state, ref);
         state->Release();
     }
 
@@ -311,6 +397,8 @@ private:
     ID3D11Buffer *m_constants = nullptr;
     ID3D11VertexShader *m_vs = nullptr;
     ID3D11VertexShader *m_vsViewport = nullptr;
+    ID3D11VertexShader *m_vsBuffer = nullptr;
+    ID3D11InputLayout *m_layout = nullptr;
     ID3D11PixelShader *m_ps = nullptr;
     ID3D11ComputeShader *m_cs = nullptr;
     int m_failures = 0;
@@ -326,7 +414,10 @@ int main()
     }
     harness.depthTest();
     harness.cullTest();
+    harness.depthBiasTest();
+    harness.stencilTest();
     harness.discardTest();
+    harness.vertexBufferTest();
     harness.resolveTest();
     harness.viewportTest();
     harness.computeTest();

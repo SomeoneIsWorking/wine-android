@@ -37,3 +37,9 @@ ViewportOut vs_viewport(uint id : SV_VertexID)
     o.viewport = 0;
     return o;
 }
+
+// vs_5_0 vs_buffer
+float4 vs_buffer(float2 pos : POSITION) : SV_Position
+{
+    return float4(pos, depth, 1.0);
+}
