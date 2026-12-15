@@ -61,3 +61,13 @@ before the sound fix): `dxvk-cs` 28%, `dxvk-submit` 15%, `dxvk-queue` 12%, the m
 468 frames in 8 s (58 fps), 39 major faults a second. With sound playing (`scratch/hades/listen2`)
 the menu showed 281 frames in 8 s, the main thread at 98% and DXVK's threads near idle. Still open:
 the same measurement in the House.
+
+The menu reading of 281 frames in 8 s was taken seconds after a tap on Play, in the menu's
+transition. Profiled again at the menu with sound playing (2026-12-16, `scratch/hades/menuprof1`):
+479 frames in 8 s (60 fps, the game's cap). The game's main thread takes 32% of the process's
+samples, a third of that in the frame limiter's spin (`NtYieldExecution`: `sched_yield` and
+`getrusage`, with `clock_gettime`); `dxvk-cs` 15%, two game workers 13% each, `dxvk-queue` 4%. No
+audio work runs on the main thread. The earlier "House" readings were the menu's opening pan over
+the House, not gameplay: the phone's Hades has no save. A same-scene comparison waits for the
+benchmark set (`docs/plans/benchmarks.md`). `adb shell input tap` is too short for the game, which
+reads the mouse button per frame; a held touch (`input swipe x y x y 150`) opens Play.
