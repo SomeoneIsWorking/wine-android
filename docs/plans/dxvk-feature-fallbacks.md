@@ -190,6 +190,8 @@ on a device without the feature. Left for this step:
 - Storage image writes without a format: the device has neither
   `shaderStorageImageWriteWithoutFormat` nor `VK_KHR_format_feature_flags2`, and built-in shaders
   write storage images declared without one (validation layer, `VUID-RuntimeSpirv-apiVersion-07954`).
+  The fork enables both features where a device has them (the Adreno 722 does); a fallback for
+  devices without them is still to do.
 - Hades (D3D11) through Wine with the fork: it presents black frames
   (`docs/issues/hades-black-on-dxvk-fork.md`); then the MaliBridge layer, the Wine
   `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route go, leaving one DXVK.
@@ -197,7 +199,11 @@ on a device without the feature. Left for this step:
 Done since: built-in shaders take the device's SPIR-V version (1.5 on Vulkan 1.2), demote and
 shared memory zeroing like game shaders (`getDeviceSpirvOptions`), and the presenter picks
 inherited composite alpha where opaque is not offered. Snakebird (D3D9) draws its menu through the
-fork on the tablet with no layer (2026-12-15).
+fork on the tablet with no layer (2026-12-15). Also on 2026-12-15: devices without
+`VK_KHR_copy_commands2` (Vulkan 1.2) get Vulkan 1.0 copy, blit and resolve commands (Hades crashed
+on a null `vkCmdCopyBufferToImage2`), and without `maintenance4` a pixel shader's inputs are widened
+to the vertex outputs' vector sizes (`VUID-RuntimeSpirv-maintenance4-06817` in Hades;
+`d3d11_draw`'s interface check passes on RADV with `maintenance4` hidden and shown).
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until then.
 
@@ -220,7 +226,8 @@ It clears a render target and reads one pixel back, and DXVK logs why a device i
 `HOME` to a writable directory; DXVK keeps its shader cache under it). `d3d11_draw.cpp` draws
 known scenes and checks pixels: depth test and write, depth bias, stencil test and write, cull
 mode, discard, a strided vertex buffer, a 4x MSAA resolve, two viewports with a vertex shader
-that selects one, groupshared memory in compute, and zeroes read from unbound resources. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
+that selects one, a vertex output wider than the pixel shader reads, groupshared memory in
+compute, and zeroes read from unbound resources. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
 `d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
 through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
 

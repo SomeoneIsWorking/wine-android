@@ -49,6 +49,7 @@ int main(void)
     F(c, shaderFloat64); F(c, shaderSampledImageArrayDynamicIndexing); F(c, textureCompressionBC);
     F(c, textureCompressionASTC_LDR); F(c, textureCompressionETC2); F(c, tessellationShader);
     F(c, logicOp); F(c, variableMultisampleRate); F(c, vertexPipelineStoresAndAtomics);
+    F(c, shaderStorageImageReadWithoutFormat); F(c, shaderStorageImageWriteWithoutFormat);
     F(v11, shaderDrawParameters); F(v11, storageBuffer16BitAccess);
     F(v12, bufferDeviceAddress); F(v12, descriptorIndexing); F(v12, storageBuffer8BitAccess);
     F(v12, descriptorBindingSampledImageUpdateAfterBind); F(v12, descriptorBindingUpdateUnusedWhilePending);

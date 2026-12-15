@@ -1,9 +1,9 @@
 // Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
 // depth test and write, depth bias, stencil test and write, cull mode, discard, dual-source
 // blending, vertices from a strided vertex buffer, an MSAA resolve, two viewports with a shader
-// that selects one, groupshared memory in compute, zeroes read from unbound resources, and buffer
-// accesses past a view's end (loads read zero, stores and atomics are dropped), and BC blocks
-// read back as texels.
+// that selects one, a vertex output wider than the pixel shader reads, groupshared memory in
+// compute, zeroes read from unbound resources, buffer accesses past a view's end (loads read zero,
+// stores and atomics are dropped), and BC blocks read back as texels.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
 #include <array>
 #include <cstdio>
@@ -81,6 +81,8 @@ public:
         m_device->CreateInputLayout(&element, 1, vs_buffer, sizeof(vs_buffer), &m_layout);
         m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
         m_device->CreatePixelShader(ps_dual, sizeof(ps_dual), nullptr, &m_psDual);
+        m_device->CreateVertexShader(vs_wide, sizeof(vs_wide), nullptr, &m_vsWide);
+        m_device->CreatePixelShader(ps_narrow, sizeof(ps_narrow), nullptr, &m_psNarrow);
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
         m_device->CreateComputeShader(cs_null, sizeof(cs_null), nullptr, &m_csNull);
         m_device->CreateComputeShader(cs_bounds, sizeof(cs_bounds), nullptr, &m_csBounds);
@@ -93,7 +95,8 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_vsBuffer && m_layout && m_ps && m_psDual && m_cs && m_csNull &&
+        return m_vs && m_vsBuffer && m_layout && m_ps && m_psDual && m_vsWide && m_psNarrow &&
+               m_cs && m_csNull &&
                m_csBounds && m_csBlock;
     }
 
@@ -269,6 +272,20 @@ public:
         m_context->VSSetShader(m_vs, nullptr, 0);
         const D3D11_VIEWPORT full = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
         m_context->RSSetViewports(1, &full);
+    }
+
+    void interfaceTest()
+    {
+        bind(m_rtv, nullptr);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
+        m_context->VSSetShader(m_vsWide, nullptr, 0);
+        m_context->PSSetShader(m_psNarrow, nullptr, 0);
+        draw(0.0f, 0.0f, 0.0f, 0.5f, false);
+        check("pixel shader reads two of four vertex output components", pixel(m_target, 32, 32), Green);
+        m_context->VSSetShader(m_vs, nullptr, 0);
+        m_context->PSSetShader(m_ps, nullptr, 0);
     }
 
     void computeTest()
@@ -655,6 +672,8 @@ private:
     ID3D11InputLayout *m_layout = nullptr;
     ID3D11PixelShader *m_ps = nullptr;
     ID3D11PixelShader *m_psDual = nullptr;
+    ID3D11VertexShader *m_vsWide = nullptr;
+    ID3D11PixelShader *m_psNarrow = nullptr;
     ID3D11ComputeShader *m_cs = nullptr;
     ID3D11ComputeShader *m_csNull = nullptr;
     ID3D11ComputeShader *m_csBounds = nullptr;
@@ -679,6 +698,7 @@ int main()
     harness.vertexBufferTest();
     harness.resolveTest();
     harness.viewportTest();
+    harness.interfaceTest();
     harness.computeTest();
     harness.nullResourceTest();
     harness.boundsTest();

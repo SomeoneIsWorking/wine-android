@@ -58,3 +58,24 @@ DualOut ps_dual(float4 pos : SV_Position)
     o.factor = float4(0.0, 1.0, 1.0, 1.0);
     return o;
 }
+
+struct WideOut
+{
+    float4 pos : SV_Position;
+    float4 tex : TEXCOORD0;
+};
+
+// vs_5_0 vs_wide
+WideOut vs_wide(uint id : SV_VertexID)
+{
+    WideOut o;
+    o.pos = vs_main(id);
+    o.tex = float4(0.0, 1.0, 1.0, 1.0);
+    return o;
+}
+
+// ps_5_0 ps_narrow
+float4 ps_narrow(float4 pos : SV_Position, float2 tex : TEXCOORD0) : SV_Target
+{
+    return float4(tex, 0.0, 1.0);
+}

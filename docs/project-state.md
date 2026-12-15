@@ -17,7 +17,7 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2` (again on 2026-12-15 from the tool-built stack, signed in through fumarole). blocked for D3D11: with the layer, DXVK 1.10.3 refuses feature levels 10_0 to 11_1 (`Requested feature level not supported`) and Hades' D3D11 build stops on "No GPU Found"; D3D11 games need the fork |
 | Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | partial: DXVK accepts the device; `tests/dxvk-native` clears and draws on the tablet with one failing check (buffer views below the 256-byte offset alignment); BC6H/BC7 are not decoded yet; built-in shaders still write storage images without a format, which the device does not offer (`docs/plans/dxvk-feature-fallbacks.md`) |
-| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, llvm-mingw) and installed beside 1.10.3 in `C:\dxvk`; a game picks one per launch (`tools/wine_android/games.py`). On 2026-12-15 Snakebird (D3D9, x86) draws its menu through the fork with no layer; Hades' D3D11 build reaches its main menu and presents, but every frame is black (`docs/issues/hades-black-on-dxvk-fork.md`); DXVK's HUD draws nothing in either |
+| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, llvm-mingw) and installed beside 1.10.3 in `C:\dxvk`; a game picks one per launch (`tools/wine_android/games.py`). On 2026-12-15 Snakebird (D3D9, x86) draws its menu through the fork with no layer; Hades' D3D11 build reaches its main menu and presents, but every frame is black (`docs/issues/hades-black-on-dxvk-fork.md`); DXVK's HUD draws nothing in either. On the HONOR 600 (Adreno 722, Android 17) Hades renders its loading screen into the back buffer and gets a Vulkan surface, but `vkCreateSwapchainKHR` returns `VK_ERROR_SURFACE_LOST_KHR`, so nothing shows yet (same issue) |
 | Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed. win32u reads it from the process's Windows environment, so a launch script clears it for one game: Snakebird on the fork runs without the layer while explorer keeps it |
 | Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
 | Sound | missing |
@@ -57,6 +57,9 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
   hid the client view of a fullscreen game.
 - `wineandroid: Draw client views opaque.` A Windows client surface is opaque; Android swapchains
   only offer inherited alpha, so a back buffer with zero alpha was blended away.
+- `wineandroid: Forward the connect-with-listener perform op of the Android 17 loader.` Android 17's
+  Vulkan loader connects a window with perform operation 57 instead of `API_CONNECT`; unanswered, it
+  made every Vulkan surface fail with `VK_ERROR_NATIVE_WINDOW_IN_USE_KHR`.
 
 ## Building
 
