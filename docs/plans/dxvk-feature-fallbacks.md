@@ -105,11 +105,18 @@ Order on the Maleoon, one fork commit each:
      pipeline libraries need both features. A core 1.3 device records both as supported in
      their extension feature structs, so `dxvk.hideFeatures` can hide them on RADV, and the
      device leaves their commands unloaded when they are off, so a missed call fails at once.
-   - Dynamic rendering through render passes (every pass goes through
-     `DxvkCommandList::cmdBeginRendering`, and pipelines get a compatible render pass from their
-     `VkPipelineRenderingCreateInfo`); store op `NONE` becomes `STORE` there.
-   The last two restore DXVK 1.x's pipeline-state and render-pass model under DXVK 3's code and
-   are the bulk of the track.
+   - Done: without dynamic rendering, `DxvkRenderPassCache` (owned by the device) turns each
+     `DxvkCommandList::cmdBeginRendering` into `vkCmdBeginRenderPass2` with a cached single-subpass
+     render pass and a framebuffer the command list destroys when it is reset. Rendering info
+     carries only view handles, so the image view map registers each attachment view's format
+     and sample count. `DxvkDevice::createGraphicsPipeline` swaps a pipeline's
+     `VkPipelineRenderingCreateInfo` for a render pass compatible with its formats and samples
+     (rasterizer-discard pipelines keep their attachment formats for this), and secondary command
+     buffers inherit one the same way. Store op `NONE` becomes `STORE` without
+     `load_store_op_none`. Graphics pipeline libraries, mixed attachment samples, unused
+     attachments and local read stay off, and the rendering commands are unloaded. Not yet
+     covered by a test: a read-only depth attachment sampled in the same pass, where `STORE`
+     is a write that DXVK's barriers do not see.
 4. The device fallbacks: `textureCompressionBC` (3 above), `robustness2`, `dualSrcBlend` (6), and
    `shaderInt64`, which only the Maleoon lacks.
    - Done: without `multiViewport` (5), a draw with more viewports uses the first, logged once per
@@ -120,13 +127,11 @@ On 2026-12-15, after these steps, DXVK on the tablet names what is still missing
     dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
-Extended dynamic state 1 and 2 have since been done (above); the tablet then names
-`dualSrcBlend`, `shaderInt64`, `textureCompressionBC`, `dynamicRendering`, `robustBufferAccess2`
-and `nullDescriptor`. The rest are each larger than the
-steps before them, one or more sessions apiece:
+Extended dynamic state 1 and 2 and dynamic rendering have since been done (above); the tablet
+then names `dualSrcBlend`, `shaderInt64`, `textureCompressionBC`, `robustBufferAccess2` and
+`nullDescriptor`. The rest are each larger than the steps before them, one or more sessions
+apiece:
 
-- Dynamic rendering: render pass and framebuffer objects made from the rendering info at
-  `cmdBeginRendering`, and pipelines created against a compatible render pass.
 - `robustness2`: dummy resources for null descriptors in each binding model, and vertex fetch
   without `robustBufferAccess2` bounds.
 - `shaderInt64`: DXVK's own shader IR keeps buffer addresses in push data as 64-bit integers;
