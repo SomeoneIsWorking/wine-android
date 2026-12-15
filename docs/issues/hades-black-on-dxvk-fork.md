@@ -23,8 +23,23 @@ presents into the window's client view about 120 times a second; the screen stay
 A back-buffer readback in `D3D11SwapChain::Present` reads `0x00000000` (alpha included) at five
 points in every frame, while the same check clearing a 4x4 render target reads the cleared
 colour back. The game's final draw targets the back buffer and samples its offscreen target, so
-the black comes from the device's rendering, not from presentation. Next: which pass first goes
-to zero on the Maleoon (per-target readbacks).
+the black comes from the device's rendering, not from presentation.
+
+Cause (2026-12-16): the Maleoon's shader compiler links a vertex shader's input to the output
+that carries the same `OpName`. dxbc-spirv names I/O variables by semantic, and Hades' sprite and
+copy vertex shaders (`Default2D.vert`) pass `COLOR` and `TEXCOORD` through, so those inputs read
+zero or another attribute's data on the tablet; the positions came out degenerate and every
+textured draw and the final copy into the back buffer wrote nothing. Per-draw readbacks showed
+the untextured draws writing and the copies not; replaying Hades' copy shaders natively on the
+tablet with known inputs reproduced it, and probes that check an input through the position
+found every input correct in a vertex shader with no outputs and `COLOR` wrong as soon as the
+shader had a `COLOR` output. Fixed in the DXVK fork: shaders are emitted without debug names
+(`getDeviceSpirvOptions`). `d3d11_draw`'s sprite test (Hades' layout and vertex shader) fails
+both checks on the tablet before the fix and passes after; RADV passes either way.
+
+On 2026-12-16 Hades draws on the tablet through the fork with no layer: its main menu and the
+Play screen's save slots, full screen (`tools/wine_android launch hades dxvk-fork`, screenshot
+after 60 s).
 
 Ruled out on the tablet:
 

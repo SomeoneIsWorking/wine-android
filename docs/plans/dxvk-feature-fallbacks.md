@@ -192,7 +192,7 @@ on a device without the feature. Left for this step:
   write storage images declared without one (validation layer, `VUID-RuntimeSpirv-apiVersion-07954`).
   The fork enables both features where a device has them (the Adreno 722 does); a fallback for
   devices without them is still to do.
-- Hades (D3D11) through Wine with the fork: it presents black frames
+- Hades (D3D11) through Wine with the fork: it draws its menu on the tablet since 2026-12-16
   (`docs/issues/hades-black-on-dxvk-fork.md`); then the MaliBridge layer, the Wine
   `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route go, leaving one DXVK.
 
@@ -203,7 +203,9 @@ fork on the tablet with no layer (2026-12-15). Also on 2026-12-15: devices witho
 `VK_KHR_copy_commands2` (Vulkan 1.2) get Vulkan 1.0 copy, blit and resolve commands (Hades crashed
 on a null `vkCmdCopyBufferToImage2`), and without `maintenance4` a pixel shader's inputs are widened
 to the vertex outputs' vector sizes (`VUID-RuntimeSpirv-maintenance4-06817` in Hades;
-`d3d11_draw`'s interface check passes on RADV with `maintenance4` hidden and shown).
+`d3d11_draw`'s interface check passes on RADV with `maintenance4` hidden and shown). On
+2026-12-16: shaders carry no debug names, since the Maleoon's compiler links a vertex input to the
+output of the same name (`d3d11_draw`'s sprite test, Hades' vertex layout and shader).
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until then.
 
@@ -224,10 +226,7 @@ as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
 header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DRIVER=Wayland`.
 It clears a render target and reads one pixel back, and DXVK logs why a device is refused (set
 `HOME` to a writable directory; DXVK keeps its shader cache under it). `d3d11_draw.cpp` draws
-known scenes and checks pixels: depth test and write, depth bias, stencil test and write, cull
-mode, discard, a strided vertex buffer, a 4x MSAA resolve, two viewports with a vertex shader
-that selects one, a vertex output wider than the pixel shader reads, groupshared memory in
-compute, and zeroes read from unbound resources. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
+known scenes and checks pixels; the scenes are listed at the top of the file. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
 `d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
 through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
 
