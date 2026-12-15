@@ -86,6 +86,11 @@ Order on the Maleoon, one fork commit each:
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until step 4 is done.
 
+The tablet refuses the device until every step is in, so a step in 3 or 4 cannot draw there on
+its own: each is first proven drawing on a desktop driver (RADV here) with the feature it replaces
+hidden by a DXVK option, the fallback still chosen from the reported features, then on the tablet
+once the device qualifies.
+
 `tests/dxvk-native/d3d11_clear.cpp` checks each step on the tablet without Wine: the fork built
 as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
 `system = 'android'`, `-Dnative_wayland=enabled` and the other WSIs disabled; the Wayland WSI is
