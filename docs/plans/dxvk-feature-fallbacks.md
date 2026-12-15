@@ -145,18 +145,24 @@ Order on the Maleoon, one fork commit each:
      Typed buffers keep core texel buffer robustness, constant buffers and vertex fetch keep core
      robustness, which returns values from inside the bound range. `d3d11_draw` reads and writes
      past views that end inside a larger buffer.
+   - Done: without `dualSrcBlend`, the fragment shader folds its second output into the first
+     (dxbc-spirv `LowerIoPass::lowerDualSourceBlend`) and render target 0 takes a single-source
+     blend state, both from `lowerDualSourceBlend` (`dxvk_dual_source_blend.cpp`): output 0
+     color is the source term premultiplied in the shader, or the destination factor itself when
+     there is no source term, and a destination factor that reads the shader moves to output 0
+     alpha. That is exact for scalar destination factors and for a lone color factor; with four
+     components for five values, a per-component destination factor next to a source term
+     becomes its average and an alpha source term beside it is dropped, logged per shader
+     variant. `d3d11_draw` blends with a dual-source alpha factor and a color factor.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
     dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
-Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64`, `nullDescriptor` and
-`robustBufferAccess2` have since been done (above); the tablet then names `dualSrcBlend` and
-`textureCompressionBC`. Each is larger than the steps before it, one or more sessions apiece:
-
-- `dualSrcBlend`: no single-pass equivalent; needs its own design.
-- `textureCompressionBC`: fallback 3 above.
+Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64`, `nullDescriptor`,
+`robustBufferAccess2` and `dualSrcBlend` have since been done (above); the tablet then names
+`textureCompressionBC`, fallback 3 above.
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until step 4 is done.
 

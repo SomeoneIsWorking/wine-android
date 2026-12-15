@@ -1,7 +1,7 @@
 // Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
-// depth test and write, depth bias, stencil test and write, cull mode, discard, vertices from a
-// strided vertex buffer, an MSAA resolve, two viewports with a shader that
-// selects one, groupshared memory in compute, zeroes read from unbound resources, and buffer
+// depth test and write, depth bias, stencil test and write, cull mode, discard, dual-source
+// blending, vertices from a strided vertex buffer, an MSAA resolve, two viewports with a shader
+// that selects one, groupshared memory in compute, zeroes read from unbound resources, and buffer
 // accesses past a view's end (loads read zero, stores and atomics are dropped).
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
 #include <cstdio>
@@ -78,6 +78,7 @@ public:
                                                   D3D11_INPUT_PER_VERTEX_DATA, 0};
         m_device->CreateInputLayout(&element, 1, vs_buffer, sizeof(vs_buffer), &m_layout);
         m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
+        m_device->CreatePixelShader(ps_dual, sizeof(ps_dual), nullptr, &m_psDual);
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
         m_device->CreateComputeShader(cs_null, sizeof(cs_null), nullptr, &m_csNull);
         m_device->CreateComputeShader(cs_bounds, sizeof(cs_bounds), nullptr, &m_csBounds);
@@ -89,7 +90,7 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_cs && m_csNull &&
+        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_psDual && m_cs && m_csNull &&
                m_csBounds;
     }
 
@@ -166,6 +167,28 @@ public:
         draw(1.0f, 1.0f, 0.0f, 0.5f, true);
         check("discard leaves the left half", pixel(m_target, 8, 32), Black);
         check("discard draws the right half", pixel(m_target, 48, 32), Yellow);
+    }
+
+    // Output 0 is green and output 1 is (0, 1, 1, 1) over a red target.
+    void dualSourceBlendTest()
+    {
+        bind(m_rtv, nullptr);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
+        m_context->PSSetShader(m_psDual, nullptr, 0);
+
+        clear(m_rtv, 1.0f, 0.0f, 0.0f);
+        setBlend(D3D11_BLEND_ONE, D3D11_BLEND_SRC1_ALPHA, D3D11_BLEND_ZERO, D3D11_BLEND_SRC1_ALPHA);
+        draw(0.0f, 0.0f, 0.0f, 0.5f, false);
+        check("dual-source alpha factor scales the target", pixel(m_target, 32, 32), Yellow);
+
+        clear(m_rtv, 1.0f, 0.0f, 0.0f);
+        setBlend(D3D11_BLEND_ZERO, D3D11_BLEND_SRC1_COLOR, D3D11_BLEND_ZERO, D3D11_BLEND_ONE);
+        draw(0.0f, 0.0f, 0.0f, 0.5f, false);
+        check("dual-source color factor multiplies the target", pixel(m_target, 32, 32), Black);
+
+        m_context->OMSetBlendState(nullptr, nullptr, 0xffffffffu);
+        m_context->PSSetShader(m_ps, nullptr, 0);
     }
 
     void vertexBufferTest()
@@ -434,6 +457,23 @@ private:
         m_context->ClearRenderTargetView(rtv, color);
     }
 
+    void setBlend(D3D11_BLEND src, D3D11_BLEND dst, D3D11_BLEND srcAlpha, D3D11_BLEND dstAlpha)
+    {
+        D3D11_BLEND_DESC desc = {};
+        desc.RenderTarget[0].BlendEnable = TRUE;
+        desc.RenderTarget[0].SrcBlend = src;
+        desc.RenderTarget[0].DestBlend = dst;
+        desc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+        desc.RenderTarget[0].SrcBlendAlpha = srcAlpha;
+        desc.RenderTarget[0].DestBlendAlpha = dstAlpha;
+        desc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        ID3D11BlendState *state = nullptr;
+        m_device->CreateBlendState(&desc, &state);
+        m_context->OMSetBlendState(state, nullptr, 0xffffffffu);
+        state->Release();
+    }
+
     void setRasterizer(D3D11_CULL_MODE cull, INT depthBias = 0)
     {
         D3D11_RASTERIZER_DESC desc = {};
@@ -525,6 +565,7 @@ private:
     ID3D11VertexShader *m_vsBuffer = nullptr;
     ID3D11InputLayout *m_layout = nullptr;
     ID3D11PixelShader *m_ps = nullptr;
+    ID3D11PixelShader *m_psDual = nullptr;
     ID3D11ComputeShader *m_cs = nullptr;
     ID3D11ComputeShader *m_csNull = nullptr;
     ID3D11ComputeShader *m_csBounds = nullptr;
@@ -544,6 +585,7 @@ int main()
     harness.depthBiasTest();
     harness.stencilTest();
     harness.discardTest();
+    harness.dualSourceBlendTest();
     harness.vertexBufferTest();
     harness.resolveTest();
     harness.viewportTest();

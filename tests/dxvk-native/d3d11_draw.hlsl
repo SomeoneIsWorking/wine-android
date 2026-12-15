@@ -43,3 +43,18 @@ float4 vs_buffer(float2 pos : POSITION) : SV_Position
 {
     return float4(pos, depth, 1.0);
 }
+
+struct DualOut
+{
+    float4 color : SV_Target0;
+    float4 factor : SV_Target1;
+};
+
+// ps_5_0 ps_dual
+DualOut ps_dual(float4 pos : SV_Position)
+{
+    DualOut o;
+    o.color = float4(0.0, 1.0, 0.0, 1.0);
+    o.factor = float4(0.0, 1.0, 1.0, 1.0);
+    return o;
+}
