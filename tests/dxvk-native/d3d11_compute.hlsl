@@ -49,3 +49,13 @@ void cs_bounds(uint index : SV_GroupIndex)
     InterlockedAdd(window[inside], 1, previous);
     result.Store(20, previous);
 }
+
+Texture2D<float4> block_texture : register(t5);
+
+// cs_5_0 cs_block
+[numthreads(4, 4, 1)]
+void cs_block(uint3 id : SV_GroupThreadID)
+{
+    uint4 c = uint4(round(saturate(block_texture.Load(int3(id.xy, 0))) * 255.0));
+    result.Store((id.y * 4 + id.x) * 4, c.x | (c.y << 8) | (c.z << 16) | (c.w << 24));
+}

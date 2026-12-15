@@ -159,6 +159,17 @@ Order on the Maleoon, one fork commit each:
      components for five values, a per-component destination factor next to a source term
      becomes its average and an alpha source term beside it is dropped, logged per shader
      variant. `d3d11_draw` blends with a dual-source alpha factor and a color factor.
+   - In progress: without `textureCompressionBC`, BC1 to BC5 images hold decoded texels
+     (`getBcDecodedFormat`: RGBA8, R8 or RG8, UNORM, SNORM or sRGB as the BC format is) and keep
+     the BC format as `DxvkImageCreateInfo::dataFormat`. The adapter decides it
+     (`DxvkAdapter::getDecodedImageFormat`) and answers format queries for the decoded format,
+     limited to sampling and copies; `DxvkDevice::createImage` makes the image, and views of
+     BC formats take the decoded format. Uploads of BC data are not buffer-copy compatible with
+     a decoded image, so they take the framebuffer copy, whose pixel shader reads the block for
+     its texel and decodes it (`DxvkBcDecoder`). Reading a decoded image back to a buffer is
+     refused with an error. BC6H and BC7 are not decoded yet and report no support.
+     `d3d11_draw` reads a BC1 four-color and transparent block, a BC3 alpha block and a BC4
+     block back as texels.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
@@ -166,10 +177,20 @@ On 2026-12-15, after these steps, DXVK on the tablet names what is still missing
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
 Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64`, `nullDescriptor`,
-`robustBufferAccess2` and `dualSrcBlend` have since been done (above); the tablet then names
-`textureCompressionBC`, fallback 3 above.
+`robustBufferAccess2`, `dualSrcBlend` and BC1 to BC5 have since been done (above). On
+2026-12-15 DXVK accepts the Maleoon: `d3d11_clear` clears and reads back on the tablet, and
+`d3d11_draw` passes there except one check, and skips the viewport index test, which D3D11 refuses
+on a device without the feature. Left for this step:
 
-The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until step 4 is done.
+- BC6H and BC7 decoding.
+- Buffer view offsets: the Maleoon's texel and storage buffer offset alignment is 256 bytes
+  (`tests/vkcaps`), so raw and structured buffers become texel buffers and a view at a smaller
+  offset reads from the aligned-down start (`d3d11_draw`: raw load inside a view at byte 128
+  reads dword 4). The view binds at the aligned offset and the shader adds the remainder.
+- Hades (D3D11) and Snakebird (D3D9) through Wine with the fork; then the MaliBridge layer, the
+  Wine `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route go, leaving one DXVK.
+
+The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until then.
 
 The tablet refuses the device until every step is in, so a step in 3 or 4 cannot draw there on
 its own: each is first proven drawing on a desktop driver (RADV here) with the feature it replaces
@@ -186,7 +207,8 @@ pipelines on several threads; the same run passes when repeated, with or without
 as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
 `system = 'android'`, `-Dnative_wayland=enabled` and the other WSIs disabled; the Wayland WSI is
 header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DRIVER=Wayland`.
-It clears a render target and reads one pixel back, and DXVK logs why a device is refused. `d3d11_draw.cpp` draws
+It clears a render target and reads one pixel back, and DXVK logs why a device is refused (set
+`HOME` to a writable directory; DXVK keeps its shader cache under it). `d3d11_draw.cpp` draws
 known scenes and checks pixels: depth test and write, depth bias, stencil test and write, cull
 mode, discard, a strided vertex buffer, a 4x MSAA resolve, two viewports with a vertex shader
 that selects one, groupshared memory in compute, and zeroes read from unbound resources. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and

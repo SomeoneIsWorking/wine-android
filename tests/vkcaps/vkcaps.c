@@ -22,6 +22,10 @@ int main(void)
     printf( "device %s api %u.%u.%u driver 0x%x maxPushConstantsSize %u\n", props.deviceName,
             VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),
             VK_API_VERSION_PATCH(props.apiVersion), props.driverVersion, props.limits.maxPushConstantsSize );
+    printf( "align texel %llu storage %llu uniform %llu\n",
+            (unsigned long long)props.limits.minTexelBufferOffsetAlignment,
+            (unsigned long long)props.limits.minStorageBufferOffsetAlignment,
+            (unsigned long long)props.limits.minUniformBufferOffsetAlignment );
 
     uint32_t n = 0;
     vkEnumerateDeviceExtensionProperties( pd, NULL, &n, NULL );

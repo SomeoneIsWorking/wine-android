@@ -2,8 +2,10 @@
 // depth test and write, depth bias, stencil test and write, cull mode, discard, dual-source
 // blending, vertices from a strided vertex buffer, an MSAA resolve, two viewports with a shader
 // that selects one, groupshared memory in compute, zeroes read from unbound resources, and buffer
-// accesses past a view's end (loads read zero, stores and atomics are dropped).
+// accesses past a view's end (loads read zero, stores and atomics are dropped), and BC blocks
+// read back as texels.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -82,6 +84,7 @@ public:
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
         m_device->CreateComputeShader(cs_null, sizeof(cs_null), nullptr, &m_csNull);
         m_device->CreateComputeShader(cs_bounds, sizeof(cs_bounds), nullptr, &m_csBounds);
+        m_device->CreateComputeShader(cs_block, sizeof(cs_block), nullptr, &m_csBlock);
 
         D3D11_VIEWPORT viewport = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
         m_context->RSSetViewports(1, &viewport);
@@ -90,8 +93,8 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_psDual && m_cs && m_csNull &&
-               m_csBounds;
+        return m_vs && m_vsBuffer && m_layout && m_ps && m_psDual && m_cs && m_csNull &&
+               m_csBounds && m_csBlock;
     }
 
     void depthTest()
@@ -237,8 +240,14 @@ public:
         msaa->Release();
     }
 
+    // D3D11 refuses a vertex shader that selects a viewport where the device
+    // cannot (VPAndRTArrayIndexFromAnyShaderFeedingRasterizer).
     void viewportTest()
     {
+        if (!m_vsViewport) {
+            std::printf("SKIP viewport index from the vertex shader: not supported\n");
+            return;
+        }
         bind(m_rtv, nullptr);
         clear(m_rtv, 0.0f, 0.0f, 0.0f);
         setRasterizer(D3D11_CULL_NONE);
@@ -373,6 +382,32 @@ public:
         result->Release();
     }
 
+    // One 4x4 block per format with endpoint and interpolated codes; decoders may round
+    // interpolated values either way, so each byte may be one off.
+    void blockCompressionTest()
+    {
+        // Red and blue endpoints, codes 0, 1, 2, 3 in the first row
+        const unsigned bc1[2] = {0x001ff800u, 0xe4u};
+        checkBlock("BC1 four-color block", DXGI_FORMAT_BC1_UNORM, bc1, 2,
+                   {0xff0000ffu, 0xffff0000u, 0xff5500aau, 0xffaa0055u});
+
+        // Endpoints in the other order select three colors and transparent black
+        const unsigned bc1Transparent[2] = {0xf800001fu, 0xe4u};
+        checkBlock("BC1 transparent block", DXGI_FORMAT_BC1_UNORM, bc1Transparent, 2,
+                   {0xffff0000u, 0xff0000ffu, 0xff800080u, 0x00000000u});
+
+        // Alpha 255 and 0 with codes 0, 1, 2 over a white color block
+        const unsigned bc3[4] = {0x000000ffu | (0u << 8) | ((0u | (1u << 3) | (2u << 6)) << 16), 0u,
+                                 0xffffffffu, 0u};
+        checkBlock("BC3 alpha block", DXGI_FORMAT_BC3_UNORM, bc3, 4,
+                   {0xffffffffu, 0x00ffffffu, 0xdbffffffu, 0xffffffffu});
+
+        // Red 200 and 100 with codes 0, 1, 2
+        const unsigned bc4[2] = {200u | (100u << 8) | ((0u | (1u << 3) | (2u << 6)) << 16), 0u};
+        checkBlock("BC4 block", DXGI_FORMAT_BC4_UNORM, bc4, 2,
+                   {0xff0000c8u, 0xff000064u, 0xff0000bau, 0xff0000c8u});
+    }
+
     int failures() const
     {
         return m_failures;
@@ -428,6 +463,60 @@ private:
         m_context->Unmap(staging, 0);
         staging->Release();
         return result;
+    }
+
+    void checkBlock(const char *what, DXGI_FORMAT format, const unsigned *block, UINT words,
+                    std::array<unsigned, 4> expected)
+    {
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = 4;
+        desc.Height = 4;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = format;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA data = {block, words * 4, words * 4};
+        ID3D11Texture2D *texture = nullptr;
+        if (FAILED(m_device->CreateTexture2D(&desc, &data, &texture))) {
+            check(what, 0u, 1u);
+            return;
+        }
+        ID3D11ShaderResourceView *view = nullptr;
+        m_device->CreateShaderResourceView(texture, nullptr, &view);
+
+        ID3D11Buffer *result = createBuffer(16, 4, D3D11_BIND_UNORDERED_ACCESS,
+                                            D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, 0u);
+        ID3D11UnorderedAccessView *uav = createRawUav(result, 0, 16);
+        m_context->CSSetShader(m_csBlock, nullptr, 0);
+        m_context->CSSetShaderResources(5, 1, &view);
+        m_context->CSSetUnorderedAccessViews(0, 1, &uav, nullptr);
+        m_context->Dispatch(1, 1, 1);
+
+        const std::vector<unsigned> values = readBack(result, 16);
+        for (unsigned i = 0; i < expected.size(); i++) {
+            std::printf("  %s texel %u: 0x%08x\n", what, i, values[i]);
+            checkNear(what, values[i], expected[i]);
+        }
+
+        ID3D11ShaderResourceView *noView = nullptr;
+        m_context->CSSetShaderResources(5, 1, &noView);
+        uav->Release();
+        result->Release();
+        view->Release();
+        texture->Release();
+    }
+
+    void checkNear(const char *what, unsigned got, unsigned expected)
+    {
+        bool near = true;
+        for (unsigned shift = 0; shift < 32; shift += 8) {
+            const int a = int((got >> shift) & 0xffu);
+            const int b = int((expected >> shift) & 0xffu);
+            near = near && a - b <= 1 && b - a <= 1;
+        }
+        check(what, near ? expected : got, expected);
     }
 
     ID3D11Texture2D *createTarget(UINT samples)
@@ -569,6 +658,7 @@ private:
     ID3D11ComputeShader *m_cs = nullptr;
     ID3D11ComputeShader *m_csNull = nullptr;
     ID3D11ComputeShader *m_csBounds = nullptr;
+    ID3D11ComputeShader *m_csBlock = nullptr;
     int m_failures = 0;
 };
 
@@ -592,6 +682,7 @@ int main()
     harness.computeTest();
     harness.nullResourceTest();
     harness.boundsTest();
+    harness.blockCompressionTest();
     std::printf("%d failures\n", harness.failures());
     return harness.failures() == 0 ? 0 : 1;
 }
