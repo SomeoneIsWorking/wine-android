@@ -20,5 +20,35 @@ working set lives in zram and every thread stalls on decompressing page faults; 
 reclaim takes most of the system CPU. GPU busy could not be read (`kgsl` sysfs is not readable
 without root).
 
-Next: split the run's footprint (the game's own heap, FEX's code cache and guest mappings,
-DXVK's device memory and staging, Wine's processes) and remove what is not needed.
+Split on 2026-12-15 (`scratch/hades/mem-split`), per process as resident plus swapped:
+
+- Every Wine process (14 in a Hades run) held 45 to 80 MB of private, read-only anonymous
+  mappings the size of its PE DLLs: the tool installed Wine's PE DLLs unstripped, and their DWARF
+  sections were loaded into each process (user32.dll 9.9 MB, of which 7.5 MB debug).
+- `conhost.exe` held a 150 MB allocation: the console window of `C:\winestart.cmd` draws its whole
+  screen buffer into a bitmap at the device's font size, and `cmd.exe` stayed alive while the game
+  ran.
+- Hades itself: about 1.85 GB of anonymous memory and 176 to 210 MB of `kgsl` (GPU) mappings.
+
+Cut: `tools/wine_android/wine.py` installs Wine stripped (`INSTALL_PROGRAM_FLAGS=-s`), and
+`winestart.cmd` starts the game with `start ""`, so `cmd` and its console exit. Measured again in
+the same scene:
+
+| | before | after |
+|---|---|---|
+| Hades resident + swapped | 2.11 GB | 1.85 GB |
+| Wine helper processes, swapped | about 1.1 GB | about 0.37 GB |
+| `conhost` + `cmd` | 335 MB | gone |
+| Hades major page faults | 4,000/s | 640/s |
+| activity frame rate (timestats, 8 s) | 32.7 fps | 52.9 fps |
+| system CPU | 370% | 200% |
+
+MemAvailable while Hades runs is still about 170 MB, so the phone is still at its limit. What is
+left is Hades' own 1.85 GB of anonymous memory (the game's heap, FEX's code cache and guest
+mappings, and DXVK's host-side allocations, not yet told apart).
+
+Also measured: DXVK runs as an x64 PE through FEX, and its `dxvk-cs` thread takes 42 to 64% of a
+core. Wine here is built with ARM64EC (`--enable-archs=arm64ec,aarch64,i386`) and DXVK upstream
+already carries ARM64EC guards (`util_bit.h`, `util_hotpatch.h`), so an ARM64EC build of the fork
+(llvm-mingw's `arm64ec-w64-mingw32`, as FEX's DLL is built) would run DXVK natively inside the x64
+game, with Wine's entry thunks on each call from game code.

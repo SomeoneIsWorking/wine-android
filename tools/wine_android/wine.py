@@ -79,4 +79,12 @@ def build_android(tc: Toolchains) -> None:
         # Linked before the static-PIE configure change; make does not relink it.
         (ANDROID_DIR / "loader/wine-preloader").unlink()
     run(["make", f"-j{tc.jobs}", "-o", _APK_TARGET], cwd=ANDROID_DIR, env=env)
-    run(["make", "install-lib", "-o", _APK_TARGET], cwd=ANDROID_DIR, env=env)
+    # Unstripped PE DLLs carry their DWARF into every process's private memory.
+    run(
+        [
+            "make", "install-lib", "-o", _APK_TARGET,
+            "INSTALL_PROGRAM_FLAGS=-s", f"STRIP={tc.ndk_bin / 'llvm-strip'}",
+        ],
+        cwd=ANDROID_DIR,
+        env=env,
+    )

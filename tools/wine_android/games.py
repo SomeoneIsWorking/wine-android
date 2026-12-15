@@ -87,7 +87,8 @@ def winestart(game: Game, renderer: str) -> str:
         ]
         command = ["C:\\fumarole\\fumarole-launch.exe", f"C:\\{game.folder}\\{game.exe}",
                    *game.args]
-    lines.append(" ".join(command))
+    # Started detached so cmd and its console window (a screen-sized bitmap in conhost) exit
+    lines.append('start "" ' + " ".join(command))
     return "\r\n".join(lines) + "\r\n"
 
 
