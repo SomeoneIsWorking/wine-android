@@ -1,5 +1,6 @@
 // Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
-// depth test and write, cull mode, discard, an MSAA resolve and groupshared memory in compute.
+// depth test and write, cull mode, discard, an MSAA resolve, two viewports with a shader that
+// selects one, and groupshared memory in compute.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
 #include <cstdio>
 #include <cstring>
@@ -67,6 +68,7 @@ public:
         m_device->CreateBuffer(&cb, nullptr, &m_constants);
 
         m_device->CreateVertexShader(vs_main, sizeof(vs_main), nullptr, &m_vs);
+        m_device->CreateVertexShader(vs_viewport, sizeof(vs_viewport), nullptr, &m_vsViewport);
         m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
 
@@ -77,7 +79,7 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_ps && m_cs;
+        return m_vs && m_vsViewport && m_ps && m_cs;
     }
 
     void depthTest()
@@ -134,6 +136,31 @@ public:
         check("4x draw resolves", resolvedPixel(msaa), Green);
         rtv->Release();
         msaa->Release();
+    }
+
+    void viewportTest()
+    {
+        bind(m_rtv, nullptr);
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        setRasterizer(D3D11_CULL_NONE);
+        setDepth(false, D3D11_COMPARISON_ALWAYS, false);
+        const float half = float(Size) / 2.0f;
+        const D3D11_VIEWPORT viewports[2] = {{0.0f, 0.0f, half, float(Size), 0.0f, 1.0f},
+                                             {half, 0.0f, half, float(Size), 0.0f, 1.0f}};
+        m_context->RSSetViewports(2, viewports);
+        draw(0.0f, 1.0f, 0.0f, 0.5f, false);
+        check("first of two viewports takes the draw", pixel(m_target, 8, 32), Green);
+        check("second of two viewports stays clear", pixel(m_target, 48, 32), Black);
+
+        clear(m_rtv, 0.0f, 0.0f, 0.0f);
+        m_context->VSSetShader(m_vsViewport, nullptr, 0);
+        draw(1.0f, 0.0f, 0.0f, 0.5f, false);
+        check("viewport index 0 draws the first viewport", pixel(m_target, 8, 32), Red);
+        check("viewport index 0 leaves the second", pixel(m_target, 48, 32), Black);
+
+        m_context->VSSetShader(m_vs, nullptr, 0);
+        const D3D11_VIEWPORT full = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
+        m_context->RSSetViewports(1, &full);
     }
 
     void computeTest()
@@ -283,6 +310,7 @@ private:
     ID3D11Texture2D *m_staging = nullptr;
     ID3D11Buffer *m_constants = nullptr;
     ID3D11VertexShader *m_vs = nullptr;
+    ID3D11VertexShader *m_vsViewport = nullptr;
     ID3D11PixelShader *m_ps = nullptr;
     ID3D11ComputeShader *m_cs = nullptr;
     int m_failures = 0;
@@ -300,6 +328,7 @@ int main()
     harness.cullTest();
     harness.discardTest();
     harness.resolveTest();
+    harness.viewportTest();
     harness.computeTest();
     std::printf("%d failures\n", harness.failures());
     return harness.failures() == 0 ? 0 : 1;

@@ -83,19 +83,46 @@ Order on the Maleoon, one fork commit each:
      is what D3D specifies (dxbc-spirv option, our fork `SomeoneIsWorking/dxbc-spirv`).
    - Done: without `maintenance4`, memory requirements come from temporary objects (as before
      `29fa15f1`), and compute shaders declare their workgroup size with literals.
-   - `maintenance6`: legacy bind and push calls, a dummy index buffer for a null one.
-   - `maintenance5`: legacy pipeline flags and buffer usage, real shader modules instead of
-     inline ones, `vkCmdBindIndexBuffer`.
-   - Demote as `OpKill`; SPIR-V 1.5 for 1.2 devices (DXVK and dxbc-spirv emit 1.6, which a 1.2
-     driver need not take; DXVK's feature check does not name this gap).
+   - Done: without `maintenance6`, legacy bind and push calls, and a zero dummy index buffer for a
+     null one.
+   - Done: without `maintenance5`, every pipeline is created through `DxvkDevice`, which moves the
+     create flags to the legacy field and makes real shader modules from the inline ones; index
+     buffers bind through `vkCmdBindIndexBuffer`, buffer views take the buffer's usage, and shaders
+     write point size, which has no default there.
+   - Done: SPIR-V 1.5 for Vulkan 1.2 devices (DXBC shaders take the version the device reports;
+     built-in GLSL targets Vulkan 1.2 everywhere). DXVK's feature check does not name this gap.
+   - Done: without demote, discard is `OpKill` in a selection of its own (dxbc-spirv), which ends
+     derivatives in the quad as DXVK 1.x did.
    - Extended dynamic state 1 and 2 baked into the pipeline state.
    - Dynamic rendering through render passes (every pass goes through
      `DxvkCommandList::cmdBeginRendering`, and pipelines get a compatible render pass from their
      `VkPipelineRenderingCreateInfo`); store op `NONE` becomes `STORE` there.
    The last two restore DXVK 1.x's pipeline-state and render-pass model under DXVK 3's code and
    are the bulk of the track.
-4. The device fallbacks: `textureCompressionBC` (3 above), `multiViewport` (5), `robustness2`,
-   `dualSrcBlend` (6), and `shaderInt64`, which only the Maleoon lacks.
+4. The device fallbacks: `textureCompressionBC` (3 above), `robustness2`, `dualSrcBlend` (6), and
+   `shaderInt64`, which only the Maleoon lacks.
+   - Done: without `multiViewport` (5), a draw with more viewports uses the first, logged once per
+     context; shaders drop viewport index outputs and read zero for its input.
+
+On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
+
+    dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
+    extendedDynamicState2, robustBufferAccess2, nullDescriptor
+
+Each of these is larger than the steps before it, one or more sessions apiece:
+
+- Extended dynamic state 1 and 2: the dynamic states DXVK 3 sets on the command buffer (cull
+  mode, front face, topology, depth and stencil state, viewport and scissor counts, vertex
+  strides, rasterizer discard, depth bias and primitive restart enables) join the graphics
+  pipeline state key, and the context binds a new pipeline where it now sets the state.
+- Dynamic rendering: render pass and framebuffer objects made from the rendering info at
+  `cmdBeginRendering`, and pipelines created against a compatible render pass.
+- `robustness2`: dummy resources for null descriptors in each binding model, and vertex fetch
+  without `robustBufferAccess2` bounds.
+- `shaderInt64`: DXVK's own shader IR keeps buffer addresses in push data as 64-bit integers;
+  they become 32-bit pairs bitcast to pointers, and the blit's 64-bit sample map is split.
+- `dualSrcBlend`: no single-pass equivalent; needs its own design.
+- `textureCompressionBC`: fallback 3 above.
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until step 4 is done.
 
@@ -104,16 +131,18 @@ its own: each is first proven drawing on a desktop driver (RADV here) with the f
 hidden by `dxvk.hideFeatures` (a comma list of the names DXVK logs), the fallback still chosen
 from the reported features, then on the tablet once the device qualifies. On RADV each step runs
 `tests/dxvk-native/d3d11_draw.cpp` with and without the feature hidden, under the Khronos
-validation layer with synchronization validation, and must pass with no validation message; on
-the tablet DXVK's list of missing features must get shorter.
+validation layer with synchronization validation and `dxvk.numCompilerThreads = 1`, and must pass
+with no validation message; on the tablet DXVK's list of missing features must get shorter. The
+validation layer (Fedora's) crashes now and then inside its SPIR-V parsing while DXVK compiles
+pipelines on several threads; the same run passes when repeated, with or without the step.
 
 `tests/dxvk-native/d3d11_clear.cpp` checks each step on the tablet without Wine: the fork built
 as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
 `system = 'android'`, `-Dnative_wayland=enabled` and the other WSIs disabled; the Wayland WSI is
 header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DRIVER=Wayland`.
 It clears a render target and reads one pixel back, and DXVK logs why a device is refused. `d3d11_draw.cpp` draws
-known scenes and checks pixels: depth test and write, cull mode, discard, a 4x MSAA resolve and
-groupshared memory in compute. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
+known scenes and checks pixels: depth test and write, cull mode, discard, a 4x MSAA resolve, two
+viewports with a vertex shader that selects one, and groupshared memory in compute. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
 `d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
 through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
 

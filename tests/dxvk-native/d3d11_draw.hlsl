@@ -22,3 +22,18 @@ float4 ps_main(float4 pos : SV_Position) : SV_Target
         discard;
     return color;
 }
+
+struct ViewportOut
+{
+    float4 pos : SV_Position;
+    uint viewport : SV_ViewportArrayIndex;
+};
+
+// vs_5_0 vs_viewport
+ViewportOut vs_viewport(uint id : SV_VertexID)
+{
+    ViewportOut o;
+    o.pos = vs_main(id);
+    o.viewport = 0;
+    return o;
+}
