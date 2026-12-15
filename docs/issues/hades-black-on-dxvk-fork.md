@@ -1,4 +1,4 @@
-# Hades shows no frame through the DXVK fork on Android
+# Hades shows no frame through the DXVK fork on the Maleoon 910
 
 Hades' D3D11 build (`x64\Hades.exe`, Steam 1145360) through the fork
 (`tools/wine_android launch hades dxvk-fork`) shows nothing on either device, for different
@@ -52,7 +52,11 @@ failed was presentation:
   and DXVK retried and logged the failure on every present (8390 lines). Fixed in the DXVK
   fork: presents without a swap chain wait for the frame rate limit or 60 Hz, and a window that
   refuses its surface or swap chain is retried when it changes or once a second, with one log line.
-- Next: `vkCreateSwapchainKHR` returns `VK_ERROR_SURFACE_LOST_KHR`. The run that showed it had the
-  activity in the background part of the time, and the phone's logcat is encrypted, so the loader's
-  reason is unread. Next: one run in the foreground with `--winedebug +android` to see which
-  window operation fails.
+- `vkCreateSwapchainKHR` returned `VK_ERROR_SURFACE_LOST_KHR`: the loader also sets the present
+  mode with perform operation 53 (`native_window_set_present_mode`, 1 for FIFO), which
+  `wineandroid.drv` answered with `-ENOENT` (`+android` trace: `unsupported perform ... op 53`).
+  Fixed in the Wine fork: forwarded like the other single-value operations.
+
+On 2026-12-15 Hades shows on the phone: its House of Hades scene with Zagreus, full screen
+(`collect hades` screenshot). The user saw it running there, with no sound and heavy lag
+(`docs/issues/hades-phone-no-sound.md`, `docs/issues/hades-phone-lag.md`).
