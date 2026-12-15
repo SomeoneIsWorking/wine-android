@@ -136,23 +136,25 @@ Order on the Maleoon, one fork commit each:
      Descriptor heaps and buffers stay off, since their null descriptors come from the driver.
      `d3d11_draw` reads zero from an unbound float and uint texture, typed buffer and storage
      image in compute.
+   - Done: without `robustBufferAccess2`, dxbc-spirv's `BufferBoundsPass` (run right after the
+     buffer kinds are final, `DxvkShaderCompileFlag::SupportsRobustBufferAccess2` unset) compares
+     the array index of each raw and structured SRV and UAV access with `BufferQuerySize`: loads
+     stay unconditional (core robustness keeps them inside the bound range) and select zero,
+     stores and atomics sit in a selection of their own and an atomic's result is zero when it is
+     skipped. A vector access counts as out of bounds as a whole when its last element is.
+     Typed buffers keep core texel buffer robustness, constant buffers and vertex fetch keep core
+     robustness, which returns values from inside the bound range. `d3d11_draw` reads and writes
+     past views that end inside a larger buffer.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
     dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
-Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64` and `nullDescriptor` have
-since been done (above); the tablet then names `dualSrcBlend`, `textureCompressionBC` and
-`robustBufferAccess2`. The rest are each larger than the steps before them, one or more sessions
-apiece:
+Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64`, `nullDescriptor` and
+`robustBufferAccess2` have since been done (above); the tablet then names `dualSrcBlend` and
+`textureCompressionBC`. Each is larger than the steps before it, one or more sessions apiece:
 
-- `robustBufferAccess2`: out-of-bounds SRV and UAV buffer reads must return zero and writes
-  and atomics must be dropped, which core `robustBufferAccess` does not promise. A dxbc-spirv
-  pass, run where the device lacks the feature, compares each `BufferLoad`, `BufferStore` and
-  `BufferAtomic` address against `BufferQuerySize` for its descriptor and selects zero or
-  branches around the access. Constant buffers and vertex fetch keep core robustness, which
-  returns values from inside the bound range.
 - `dualSrcBlend`: no single-pass equivalent; needs its own design.
 - `textureCompressionBC`: fallback 3 above.
 

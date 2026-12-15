@@ -1,11 +1,12 @@
 // Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
 // depth test and write, depth bias, stencil test and write, cull mode, discard, vertices from a
 // strided vertex buffer, an MSAA resolve, two viewports with a shader that
-// selects one, groupshared memory in compute, and zeroes read from unbound resources.
+// selects one, groupshared memory in compute, zeroes read from unbound resources, and buffer
+// accesses past a view's end (loads read zero, stores and atomics are dropped).
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
-#include <array>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include <d3d11.h>
 
@@ -79,6 +80,7 @@ public:
         m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
         m_device->CreateComputeShader(cs_null, sizeof(cs_null), nullptr, &m_csNull);
+        m_device->CreateComputeShader(cs_bounds, sizeof(cs_bounds), nullptr, &m_csBounds);
 
         D3D11_VIEWPORT viewport = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
         m_context->RSSetViewports(1, &viewport);
@@ -87,7 +89,8 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_cs && m_csNull;
+        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_cs && m_csNull &&
+               m_csBounds;
     }
 
     void depthTest()
@@ -238,73 +241,27 @@ public:
 
     void computeTest()
     {
-        D3D11_BUFFER_DESC desc = {};
-        desc.ByteWidth = 64 * 4;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
-        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-        ID3D11Buffer *buffer = nullptr;
-        m_device->CreateBuffer(&desc, nullptr, &buffer);
-
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.BindFlags = 0;
-        desc.MiscFlags = 0;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        ID3D11Buffer *staging = nullptr;
-        m_device->CreateBuffer(&desc, nullptr, &staging);
-
-        D3D11_UNORDERED_ACCESS_VIEW_DESC uav = {};
-        uav.Format = DXGI_FORMAT_R32_TYPELESS;
-        uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-        uav.Buffer.NumElements = 64;
-        uav.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
-        ID3D11UnorderedAccessView *view = nullptr;
-        m_device->CreateUnorderedAccessView(buffer, &uav, &view);
+        ID3D11Buffer *buffer = createBuffer(64, 4, D3D11_BIND_UNORDERED_ACCESS,
+                                            D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, 0);
+        ID3D11UnorderedAccessView *view = createRawUav(buffer, 0, 64);
 
         m_context->CSSetShader(m_cs, nullptr, 0);
         m_context->CSSetUnorderedAccessViews(0, 1, &view, nullptr);
         m_context->Dispatch(1, 1, 1);
-        m_context->CopyResource(staging, buffer);
 
-        D3D11_MAPPED_SUBRESOURCE mapped = {};
-        m_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
-        const auto *values = static_cast<const unsigned *>(mapped.pData);
+        const std::vector<unsigned> values = readBack(buffer, 64);
         check("groupshared value reaches thread 0", values[0], 42u);
         check("groupshared value reaches thread 63", values[63], 42u + 63u);
-        m_context->Unmap(staging, 0);
 
         view->Release();
-        staging->Release();
         buffer->Release();
     }
 
     void nullResourceTest()
     {
-        D3D11_BUFFER_DESC desc = {};
-        desc.ByteWidth = 64;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
-        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-        std::array<unsigned, 16> fill;
-        fill.fill(0xffffffffu);
-        D3D11_SUBRESOURCE_DATA data = {fill.data(), 0, 0};
-        ID3D11Buffer *buffer = nullptr;
-        m_device->CreateBuffer(&desc, &data, &buffer);
-
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.BindFlags = 0;
-        desc.MiscFlags = 0;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        ID3D11Buffer *staging = nullptr;
-        m_device->CreateBuffer(&desc, nullptr, &staging);
-
-        D3D11_UNORDERED_ACCESS_VIEW_DESC uav = {};
-        uav.Format = DXGI_FORMAT_R32_TYPELESS;
-        uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-        uav.Buffer.NumElements = 16;
-        uav.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
-        ID3D11UnorderedAccessView *view = nullptr;
-        m_device->CreateUnorderedAccessView(buffer, &uav, &view);
+        ID3D11Buffer *buffer = createBuffer(16, 4, D3D11_BIND_UNORDERED_ACCESS,
+                                            D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, 0xffffffffu);
+        ID3D11UnorderedAccessView *view = createRawUav(buffer, 0, 16);
 
         ID3D11ShaderResourceView *noViews[3] = {};
         ID3D11UnorderedAccessView *noUav = nullptr;
@@ -313,22 +270,84 @@ public:
         m_context->CSSetUnorderedAccessViews(0, 1, &view, nullptr);
         m_context->CSSetUnorderedAccessViews(2, 1, &noUav, nullptr);
         m_context->Dispatch(1, 1, 1);
-        m_context->CopyResource(staging, buffer);
 
-        D3D11_MAPPED_SUBRESOURCE mapped = {};
-        m_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
-        const auto *values = static_cast<const unsigned *>(mapped.pData);
+        const std::vector<unsigned> values = readBack(buffer, 16);
         unsigned texture = values[0] | values[1] | values[2] | values[3];
         unsigned uintTexture = values[4] | values[5] | values[6] | values[7];
         check("unbound float texture reads zero", texture, 0u);
         check("unbound uint texture reads zero", uintTexture, 0u);
         check("unbound typed buffer reads zero", values[8], 0u);
         check("unbound storage image reads zero", values[9], 0u);
-        m_context->Unmap(staging, 0);
 
         view->Release();
-        staging->Release();
         buffer->Release();
+    }
+
+    // Views cover a window inside a larger buffer, so an access past the view's end has real
+    // data behind it that must not be read or written.
+    void boundsTest()
+    {
+        ID3D11Buffer *result = createBuffer(16, 4, D3D11_BIND_UNORDERED_ACCESS,
+                                            D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, 0xffffffffu);
+        ID3D11Buffer *raw = createBuffer(64, 4, D3D11_BIND_SHADER_RESOURCE,
+                                         D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, 0x100u);
+        ID3D11Buffer *structured = createBuffer(16, 8, D3D11_BIND_SHADER_RESOURCE,
+                                                D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 0x200u);
+        ID3D11Buffer *window = createBuffer(64, 4, D3D11_BIND_UNORDERED_ACCESS, 0, 0x300u);
+
+        D3D11_SHADER_RESOURCE_VIEW_DESC srv = {};
+        srv.Format = DXGI_FORMAT_R32_TYPELESS;
+        srv.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+        srv.BufferEx.FirstElement = 32;
+        srv.BufferEx.NumElements = 8;
+        srv.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+        ID3D11ShaderResourceView *views[2] = {};
+        m_device->CreateShaderResourceView(raw, &srv, &views[0]);
+
+        srv.Format = DXGI_FORMAT_UNKNOWN;
+        srv.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+        srv.Buffer.FirstElement = 0;
+        srv.Buffer.NumElements = 4;
+        m_device->CreateShaderResourceView(structured, &srv, &views[1]);
+
+        D3D11_UNORDERED_ACCESS_VIEW_DESC uav = {};
+        uav.Format = DXGI_FORMAT_R32_UINT;
+        uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        uav.Buffer.FirstElement = 32;
+        uav.Buffer.NumElements = 8;
+        ID3D11UnorderedAccessView *uavs[2] = {createRawUav(result, 0, 16), nullptr};
+        m_device->CreateUnorderedAccessView(window, &uav, &uavs[1]);
+
+        m_context->CSSetShader(m_csBounds, nullptr, 0);
+        m_context->CSSetShaderResources(3, 2, views);
+        m_context->CSSetUnorderedAccessViews(0, 2, uavs, nullptr);
+        m_context->Dispatch(1, 1, 1);
+
+        const std::vector<unsigned> values = readBack(result, 16);
+        const std::vector<unsigned> written = readBack(window, 64);
+        check("raw load inside the view reads the buffer", values[0], 0x100u + 36u);
+        check("raw load past the view reads zero", values[1], 0u);
+        check("structured load inside the view reads the buffer", values[2], 0x200u + 3u);
+        check("structured load past the view reads zero", values[3], 0u);
+        check("atomic past the view returns zero", values[4], 0u);
+        check("atomic inside the view returns the old value", values[5], 0x300u + 36u);
+        check("store and atomic past the view leave the buffer", written[40], 0x300u + 40u);
+        check("atomic inside the view adds", written[36], 0x300u + 36u + 1u);
+
+        ID3D11UnorderedAccessView *noUavs[2] = {};
+        ID3D11ShaderResourceView *noViews[2] = {};
+        m_context->CSSetUnorderedAccessViews(0, 2, noUavs, nullptr);
+        m_context->CSSetShaderResources(3, 2, noViews);
+        for (auto *view : uavs) {
+            view->Release();
+        }
+        for (auto *view : views) {
+            view->Release();
+        }
+        window->Release();
+        structured->Release();
+        raw->Release();
+        result->Release();
     }
 
     int failures() const
@@ -337,6 +356,57 @@ public:
     }
 
 private:
+    // Dword i of the buffer holds first + i.
+    ID3D11Buffer *createBuffer(UINT dwords, UINT stride, UINT bind, UINT misc, unsigned first)
+    {
+        D3D11_BUFFER_DESC desc = {};
+        desc.ByteWidth = dwords * 4;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = bind;
+        desc.MiscFlags = misc;
+        desc.StructureByteStride = (misc & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED) ? stride : 0;
+        std::vector<unsigned> fill(dwords);
+        for (UINT i = 0; i < dwords; i++) {
+            fill[i] = first == 0xffffffffu ? first : first + i;
+        }
+        D3D11_SUBRESOURCE_DATA data = {fill.data(), 0, 0};
+        ID3D11Buffer *buffer = nullptr;
+        m_device->CreateBuffer(&desc, &data, &buffer);
+        return buffer;
+    }
+
+    ID3D11UnorderedAccessView *createRawUav(ID3D11Buffer *buffer, UINT first, UINT count)
+    {
+        D3D11_UNORDERED_ACCESS_VIEW_DESC uav = {};
+        uav.Format = DXGI_FORMAT_R32_TYPELESS;
+        uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        uav.Buffer.FirstElement = first;
+        uav.Buffer.NumElements = count;
+        uav.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+        ID3D11UnorderedAccessView *view = nullptr;
+        m_device->CreateUnorderedAccessView(buffer, &uav, &view);
+        return view;
+    }
+
+    std::vector<unsigned> readBack(ID3D11Buffer *buffer, UINT dwords)
+    {
+        D3D11_BUFFER_DESC desc = {};
+        desc.ByteWidth = dwords * 4;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ID3D11Buffer *staging = nullptr;
+        m_device->CreateBuffer(&desc, nullptr, &staging);
+        m_context->CopyResource(staging, buffer);
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        m_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
+        const auto *values = static_cast<const unsigned *>(mapped.pData);
+        std::vector<unsigned> result(values, values + dwords);
+        m_context->Unmap(staging, 0);
+        staging->Release();
+        return result;
+    }
+
     ID3D11Texture2D *createTarget(UINT samples)
     {
         D3D11_TEXTURE2D_DESC desc = {};
@@ -457,6 +527,7 @@ private:
     ID3D11PixelShader *m_ps = nullptr;
     ID3D11ComputeShader *m_cs = nullptr;
     ID3D11ComputeShader *m_csNull = nullptr;
+    ID3D11ComputeShader *m_csBounds = nullptr;
     int m_failures = 0;
 };
 
@@ -478,6 +549,7 @@ int main()
     harness.viewportTest();
     harness.computeTest();
     harness.nullResourceTest();
+    harness.boundsTest();
     std::printf("%d failures\n", harness.failures());
     return harness.failures() == 0 ? 0 : 1;
 }
