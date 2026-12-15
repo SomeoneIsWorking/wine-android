@@ -17,6 +17,9 @@ Built with AI assistance (Claude and other LLMs).
   lacks. It is built and installed beside Wine, never copied into this repository.
 - `third_party/dxvk`: our fork of current DXVK (`SomeoneIsWorking/dxvk`, branch `android`, zlib),
   which translates the Vulkan features phone drivers lack (`docs/plans/dxvk-feature-fallbacks.md`).
+- `tools/wine_android`: builds Wine, FEX's DLLs, MaliBridge's layer, the DXVK fork's PE DLLs and the
+  host app, installs them on a device and starts games there (`uv run --frozen python -m
+  tools.wine_android --help`).
 - `tests/probe`: an x86 console program that proves translated code ran.
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.

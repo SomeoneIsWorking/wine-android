@@ -1,7 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A codeless debuggable package: run-as gives the probe an app's sandbox to run Wine in. -->
+<!-- Wine's WineActivity in a debuggable package: run-as gives tools the app's sandbox, where the
+     staged tree lives and wineserver may bind its socket. Target SDK 28 lets it execute files
+     from its data directory. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.someoneisworking.winehost">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="28" />
-    <application android:hasCode="false" android:debuggable="true" android:label="Wine host" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application android:label="Wine host" android:debuggable="true">
+        <activity
+            android:name="org.winehq.wine.WineActivity"
+            android:exported="true"
+            android:label="Wine host"
+            android:launchMode="singleInstance"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

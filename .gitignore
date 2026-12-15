@@ -1,3 +1,4 @@
 build/
 scratch/
 env-assets/
+__pycache__/

@@ -9,15 +9,16 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | Wine 11.22 for `aarch64-linux-android` with `arm64ec,aarch64,i386` PE | verified on the tablet: `wine cmd /c echo hi` makes the prefix, runs wineboot and prints `hi` |
 | x86-64 console program under Wine + FEX on the tablet | verified: `tests/probe` built x86-64 prints `sizeof(void*)=8 vendor=GenuineIntel arch=9 cpus=8` through `libarm64ecfex.dll` |
 | x86 (WoW64) console program | verified on the tablet: `tests/probe` built x86 prints `sizeof(void*)=4 vendor=GenuineIntel arch=9 cpus=8` through `libwow64fex.dll`; `wineboot -u` fills `syswow64` (888 files) |
-| Display through `wineandroid.drv` in Wine's `WineActivity` | verified on the MatePad: the desktop fills the screen, takes touches, and Notepad draws with its fonts. Needs FreeType and the staged fonts; without them the caption and menu heights come out as garbage and windows are millions of pixels wide |
+| Display through `wineandroid.drv` in Wine's `WineActivity` | verified on the MatePad: the desktop fills the screen, takes touches, and Notepad draws with its fonts (again on 2026-12-15 from the tool-built stack, `tools/wine_android`). Needs FreeType and the staged fonts; without them the caption and menu heights come out as garbage and windows are millions of pixels wide |
 | New prefix | verified: made by the activity, which skips the Mono and Gecko dialogs; `wine.inf` sets FEX for x86 and x86-64, so `syswow64` fills (856 files). A prefix made by `wineboot` from a shell has no display driver and gets broken window metrics (CaptionHeight 128) |
 | Vulkan surfaces (`wineandroid.drv/vulkan.c`) | verified: wined3d's Vulkan renderer creates its D3D9 device and swapchain on the Maleoon 910 |
 | D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
 | D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
-| DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2`. D3D11 through DXVK is untested |
+| DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2` (again on 2026-12-15 from the tool-built stack, signed in through fumarole). blocked for D3D11: with the layer, DXVK 1.10.3 refuses feature levels 10_0 to 11_1 (`Requested feature level not supported`) and Hades' D3D11 build stops on "No GPU Found"; D3D11 games need the fork |
 | Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | blocked: the fork accepts Vulkan 1.2 drivers and has fallbacks for 15 of the 17 required features the driver lacked; DXVK still names `dualSrcBlend`, `textureCompressionBC` (`docs/plans/dxvk-feature-fallbacks.md`) |
-| Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed |
+| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, llvm-mingw) and installed beside 1.10.3 in `C:\dxvk`; a game picks one per launch (`tools/wine_android/games.py`). In Snakebird (D3D9, x86) and Hades' D3D11 build (x64) the fork's own log names the device's gaps on 2026-12-15 (fork `e34e5deb`): `dualSrcBlend, textureCompressionBC, robustBufferAccess2`; no game draws through it until the device qualifies |
+| Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed. win32u reads it from the process's Windows environment, so a launch script clears it for one game: Snakebird on the fork runs without the layer while explorer keeps it |
 | Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
 | Sound | missing |
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
@@ -49,6 +50,8 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
   buffers go to an `AImageReader` nobody shows until its view has a surface.
 - `wined3d: Accept RGBA-only surfaces and inherited composite alpha.` Android offers neither BGRA
   swapchains nor opaque composite alpha.
+- `win32u: Read WINE_VULKAN_LAYER from the process environment.` The activity names MaliBridge's
+  layer for every process; a game on the DXVK fork must see the driver's own features.
 
 ## Building
 
