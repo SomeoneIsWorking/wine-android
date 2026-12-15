@@ -24,6 +24,14 @@ not offered (the host app does not ask for `RECORD_AUDIO`). `mmdevapi`'s default
 with `aaudio`. Chosen over an in-app PulseAudio for memory (no server process, no `libpulse` in each
 Wine process), latency (no socket hop or second mixer) and moving parts.
 
-Built on 2026-12-15; not yet heard on the phone, which left adb before the proof run. Proof: the
-driver's `opened <rate> Hz, <channels> channels` line under `WINEDEBUG=+aaudio`, and the user
-hearing Hades.
+The first build played nothing: its stream kept AAudio's default buffer size, the full capacity
+(5766 frames on the HONOR 600), and AudioFlinger starts a track only once that much is queued, while
+Hades' shared buffer holds 4096 frames. The track never started, the game polled
+`GetCurrentPadding` against a padding that never fell, and AudioFlinger disabled the track
+(`scratch/hades/listen1`). `size_device_buffer` now sets the device buffer to three periods or one
+burst, whichever is longer (2883 frames here), and the game's buffer is at least that plus a period.
+
+Checked on the HONOR 600 on 2026-12-16 (`scratch/hades/listen2`): under `WINEDEBUG=+aaudio` the
+driver logs `opened 48000 Hz, 2 channels, format 2, 2883 frames per burst` and
+`device buffer 2883 frames`; `dumpsys media.audio_flinger` shows the game's track active with its
+server position at about 18 s of audio 50 s after launch. Still open: the user hearing it.
