@@ -1,8 +1,9 @@
 // Draws known scenes through DXVK native on the device's Vulkan driver and checks pixels read back:
 // depth test and write, depth bias, stencil test and write, cull mode, discard, vertices from a
 // strided vertex buffer, an MSAA resolve, two viewports with a shader that
-// selects one, and groupshared memory in compute.
+// selects one, groupshared memory in compute, and zeroes read from unbound resources.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
+#include <array>
 #include <cstdio>
 #include <cstring>
 
@@ -77,6 +78,7 @@ public:
         m_device->CreateInputLayout(&element, 1, vs_buffer, sizeof(vs_buffer), &m_layout);
         m_device->CreatePixelShader(ps_main, sizeof(ps_main), nullptr, &m_ps);
         m_device->CreateComputeShader(cs_main, sizeof(cs_main), nullptr, &m_cs);
+        m_device->CreateComputeShader(cs_null, sizeof(cs_null), nullptr, &m_csNull);
 
         D3D11_VIEWPORT viewport = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
         m_context->RSSetViewports(1, &viewport);
@@ -85,7 +87,7 @@ public:
         m_context->PSSetShader(m_ps, nullptr, 0);
         m_context->VSSetConstantBuffers(0, 1, &m_constants);
         m_context->PSSetConstantBuffers(0, 1, &m_constants);
-        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_cs;
+        return m_vs && m_vsViewport && m_vsBuffer && m_layout && m_ps && m_cs && m_csNull;
     }
 
     void depthTest()
@@ -276,6 +278,59 @@ public:
         buffer->Release();
     }
 
+    void nullResourceTest()
+    {
+        D3D11_BUFFER_DESC desc = {};
+        desc.ByteWidth = 64;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+        std::array<unsigned, 16> fill;
+        fill.fill(0xffffffffu);
+        D3D11_SUBRESOURCE_DATA data = {fill.data(), 0, 0};
+        ID3D11Buffer *buffer = nullptr;
+        m_device->CreateBuffer(&desc, &data, &buffer);
+
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.MiscFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ID3D11Buffer *staging = nullptr;
+        m_device->CreateBuffer(&desc, nullptr, &staging);
+
+        D3D11_UNORDERED_ACCESS_VIEW_DESC uav = {};
+        uav.Format = DXGI_FORMAT_R32_TYPELESS;
+        uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        uav.Buffer.NumElements = 16;
+        uav.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+        ID3D11UnorderedAccessView *view = nullptr;
+        m_device->CreateUnorderedAccessView(buffer, &uav, &view);
+
+        ID3D11ShaderResourceView *noViews[3] = {};
+        ID3D11UnorderedAccessView *noUav = nullptr;
+        m_context->CSSetShader(m_csNull, nullptr, 0);
+        m_context->CSSetShaderResources(0, 3, noViews);
+        m_context->CSSetUnorderedAccessViews(0, 1, &view, nullptr);
+        m_context->CSSetUnorderedAccessViews(2, 1, &noUav, nullptr);
+        m_context->Dispatch(1, 1, 1);
+        m_context->CopyResource(staging, buffer);
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        m_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
+        const auto *values = static_cast<const unsigned *>(mapped.pData);
+        unsigned texture = values[0] | values[1] | values[2] | values[3];
+        unsigned uintTexture = values[4] | values[5] | values[6] | values[7];
+        check("unbound float texture reads zero", texture, 0u);
+        check("unbound uint texture reads zero", uintTexture, 0u);
+        check("unbound typed buffer reads zero", values[8], 0u);
+        check("unbound storage image reads zero", values[9], 0u);
+        m_context->Unmap(staging, 0);
+
+        view->Release();
+        staging->Release();
+        buffer->Release();
+    }
+
     int failures() const
     {
         return m_failures;
@@ -401,6 +456,7 @@ private:
     ID3D11InputLayout *m_layout = nullptr;
     ID3D11PixelShader *m_ps = nullptr;
     ID3D11ComputeShader *m_cs = nullptr;
+    ID3D11ComputeShader *m_csNull = nullptr;
     int m_failures = 0;
 };
 
@@ -421,6 +477,7 @@ int main()
     harness.resolveTest();
     harness.viewportTest();
     harness.computeTest();
+    harness.nullResourceTest();
     std::printf("%d failures\n", harness.failures());
     return harness.failures() == 0 ? 0 : 1;
 }

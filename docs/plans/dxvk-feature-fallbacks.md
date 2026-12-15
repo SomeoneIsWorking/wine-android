@@ -127,19 +127,32 @@ Order on the Maleoon, one fork commit each:
      it with the legacy binding model (`descriptorHeap` and `descriptorBuffer` hidden too), where
      constant buffers otherwise become addresses; no test reaches UAV counters (vkd3d's HLSL
      compiler has no counter methods) or the multisampled blit.
+   - Done: without `nullDescriptor`, `DxvkUnboundResources::legacyDescriptor` gives an unbound
+     binding views of zeroed dummy resources: RGBA32 sampled images and uniform texel buffers so
+     every component reads zero, R32 storage images and storage texel buffers for typed UAV loads,
+     one per view type and per sampled type (float, unsigned, signed, which shader bindings now
+     record), a 4x RGBA8 image for multisampled reads, and the zeroed dummy buffer for buffers
+     and vertex buffers. They are made and cleared on first use with a one-off submission.
+     Descriptor heaps and buffers stay off, since their null descriptors come from the driver.
+     `d3d11_draw` reads zero from an unbound float and uint texture, typed buffer and storage
+     image in compute.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
     dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
-Extended dynamic state 1 and 2, dynamic rendering and `shaderInt64` have since been done
-(above); the tablet then names `dualSrcBlend`, `textureCompressionBC`, `robustBufferAccess2` and
-`nullDescriptor`. The rest are each larger than the steps before them, one or more sessions
+Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64` and `nullDescriptor` have
+since been done (above); the tablet then names `dualSrcBlend`, `textureCompressionBC` and
+`robustBufferAccess2`. The rest are each larger than the steps before them, one or more sessions
 apiece:
 
-- `robustness2`: dummy resources for null descriptors in each binding model, and vertex fetch
-  without `robustBufferAccess2` bounds.
+- `robustBufferAccess2`: out-of-bounds SRV and UAV buffer reads must return zero and writes
+  and atomics must be dropped, which core `robustBufferAccess` does not promise. A dxbc-spirv
+  pass, run where the device lacks the feature, compares each `BufferLoad`, `BufferStore` and
+  `BufferAtomic` address against `BufferQuerySize` for its descriptor and selects zero or
+  branches around the access. Constant buffers and vertex fetch keep core robustness, which
+  returns values from inside the bound range.
 - `dualSrcBlend`: no single-pass equivalent; needs its own design.
 - `textureCompressionBC`: fallback 3 above.
 
@@ -163,7 +176,7 @@ header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DR
 It clears a render target and reads one pixel back, and DXVK logs why a device is refused. `d3d11_draw.cpp` draws
 known scenes and checks pixels: depth test and write, depth bias, stencil test and write, cull
 mode, discard, a strided vertex buffer, a 4x MSAA resolve, two viewports with a vertex shader
-that selects one, and groupshared memory in compute. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
+that selects one, groupshared memory in compute, and zeroes read from unbound resources. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
 `d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
 through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
 
