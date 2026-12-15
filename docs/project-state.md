@@ -16,7 +16,7 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
 | DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2`. D3D11 through DXVK is untested |
-| Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | blocked: the fork accepts Vulkan 1.2 drivers and has fallbacks for 12 of the 17 required features the driver lacked; DXVK still names `dualSrcBlend`, `shaderInt64`, `textureCompressionBC`, `robustBufferAccess2`, `nullDescriptor` (`docs/plans/dxvk-feature-fallbacks.md`) |
+| Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | blocked: the fork accepts Vulkan 1.2 drivers and has fallbacks for 13 of the 17 required features the driver lacked; DXVK still names `dualSrcBlend`, `textureCompressionBC`, `robustBufferAccess2`, `nullDescriptor` (`docs/plans/dxvk-feature-fallbacks.md`) |
 | Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed |
 | Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
 | Sound | missing |
@@ -52,36 +52,46 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 
 ## Building
 
-`--enable-archs=arm64ec,aarch64,i386` with llvm-mingw's `arm64ec`, `aarch64` and `i686` targets and
-the NDK's `aarch64-linux-android31-clang`. Changing the preloader's flags does not relink it: a tree
-configured before the static-PIE commit keeps an `EXEC` preloader that crashes every run with
-SIGSEGV before any output, until `loader/wine-preloader` is deleted and made again
-(`readelf -h` reads `DYN`).
+`uv run --frozen python -m tools.wine_android build all` builds everything from the pinned
+submodules (`--help` lists the steps and the toolchain variables): Wine's native tools, Wine for
+`aarch64-linux-android31` (NDK clang) with `--enable-archs=arm64ec,aarch64,i386` through
+llvm-mingw, FEX's two DLLs, MaliBridge's layer (NDK CMake, Khronos Vulkan-Headers v1.4.341 on the
+include path, since the fork does not carry them), the DXVK fork as PE DLLs, the stage, and the
+host app. Wine's own Gradle package is skipped (`make -o`); the host app is built with the SDK's
+javac, d8, aapt2 and apksigner instead. The DXVK fork is built from a snapshot of its checked-out
+commit, never its working tree. DXVK 1.10.3 and Wine Mono 11.3.0 (arm64 shared install) are
+release downloads pinned by SHA-256 in `tools/wine_android/assets.py`.
+
+FreeType comes from vcpkg with `triplets/arm64-android-dynamic.cmake`. GnuTLS is built from the
+signed GNU and GnuTLS release tarballs (gmp 6.3.0, libtasn1 4.21.0, nettle 3.10.2, GnuTLS 3.8.14;
+vcpkg's gmp needs `autoconf-archive`) with the NDK's `aarch64-linux-android31-clang`,
+`--host=aarch64-linux-android --disable-static --enable-shared` into the same prefix; GnuTLS adds
+`--with-included-unistring --without-p11-kit --without-idn --without-tpm --without-tpm2
+--without-brotli --without-zstd --without-zlib --without-leancrypto --disable-tests --disable-doc
+--disable-tools --disable-cxx --disable-nls`. That prefix is `WINE_ANDROID_DEPS`.
+
+A Wine tree configured before the static-PIE commit keeps an `EXEC` preloader that crashes every
+run with SIGSEGV before any output; the build deletes it so make links it again (`readelf -h`
+reads `DYN`).
 
 ## Running it on the tablet
 
-The test host app (`tests/host/AndroidManifest.xml`, package
-`io.github.someoneisworking.winehost`) gives `run-as` an app context, where wineserver may bind its
-socket; the adb shell's context may not (Huawei's SELinux). The staged tree goes into its
-`files/arm64-v8a` and `files/share`, where `WineActivity` looks for it; `files/prefix/drive_c/winestart.cmd`
-(CRLF) runs at start, and `files/winedebug` sets `WINEDEBUG`. FreeType comes from vcpkg with
-`triplets/arm64-android-dynamic.cmake`. GnuTLS is built from the signed GNU and GnuTLS release
-tarballs (gmp 6.3.0, libtasn1 4.21.0, nettle 3.10.2, GnuTLS 3.8.14; vcpkg's gmp needs
-`autoconf-archive`) with the NDK's `aarch64-linux-android31-clang`, `--host=aarch64-linux-android
---disable-static --enable-shared` into the same prefix; GnuTLS adds `--with-included-unistring
---without-p11-kit --without-idn --without-tpm --without-tpm2 --without-brotli --without-zstd
---without-zlib --without-leancrypto --disable-tests --disable-doc --disable-tools --disable-cxx
---disable-nls`. Wine is configured with `GNUTLS_CFLAGS`/`GNUTLS_LIBS` from that prefix instead of
-`--without-gnutls`. `libgnutls.so`, `libnettle.so.8`, `libhogweed.so.6`, `libgmp.so` and
-`libtasn1.so` go beside `libfreetype.so` in `files/arm64-v8a/lib`. `make` stops at
-`wineandroid.drv/wine-debug.apk` (`GRADLE=/bin/false`); `make -k` builds everything else.
+The host app (`tests/host/AndroidManifest.xml`, package `io.github.someoneisworking.winehost`)
+is Wine's `WineActivity` in a debuggable package, which gives `run-as` an app context, where
+wineserver may bind its socket; the adb shell's context may not (Huawei's SELinux).
+`python -m tools.wine_android install` installs it and pushes the stage's changed files into its
+`files/` through `run-as`: `arm64-v8a` (Wine, FEX, FreeType, GnuTLS, MaliBridge's layer),
+`share` (Wine's data, Wine Mono) and the DXVK sets in `C:\dxvk\1.10.3` and `C:\dxvk\fork`.
+`fumarole` stages fumarole's Windows binaries and the host's account in `C:\fumarole`; `put`
+copies a game folder into the prefix.
 
-MaliBridge's layer is built from `third_party/malibridge` with the NDK's CMake toolchain
-(`ANDROID_ABI=arm64-v8a`, `ANDROID_PLATFORM=31`, `ANDROID_STL=c++_static`, Ninja) into
-`build/malibridge`, target `VkLayer_malibridge_compat`, with Khronos Vulkan-Headers v1.4.341 on
-`CMAKE_C_FLAGS`/`CMAKE_CXX_FLAGS` (`-I`), since the fork does not carry them.
-`libVkLayer_malibridge_compat.so` goes beside `libfreetype.so` in `files/arm64-v8a/lib`. DXVK's
-DLLs go beside the game with `WINEDLLOVERRIDES=d3d11,dxgi,d3d9,d3d10core=n,b`.
+`launch GAME RENDERER` (`tools/wine_android/games.py`) writes `C:\winestart.cmd` (CRLF), which
+the activity runs at start, and `--winedebug` writes `files/winedebug`. The renderer is chosen
+per launch: `wined3d`, `dxvk-1.10.3` (through MaliBridge's layer, which the activity names in
+`WINE_VULKAN_LAYER`) or `dxvk-fork` (the script clears `WINE_VULKAN_LAYER` for the game, so the
+fork sees the driver's own features). A DXVK set is copied beside the game and its DLLs load
+`n,b`; `wined3d` loads them `b`, so one path never breaks the other. DXVK logs go to
+`C:\logs`; `collect` saves them with a screenshot under `scratch/`.
 
 Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.

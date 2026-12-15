@@ -121,21 +121,25 @@ Order on the Maleoon, one fork commit each:
    `shaderInt64`, which only the Maleoon lacks.
    - Done: without `multiViewport` (5), a draw with more viewports uses the first, logged once per
      context; shaders drop viewport index outputs and read zero for its input.
+   - Done: without `shaderInt64`, constant buffers and UAV counters stay descriptors rather than
+     64-bit addresses in push data (`DxvkShaderCompileFlag::SupportsInt64`), dxbc-spirv counts
+     LDS versions in 32 bits, and the blit reads its sample map as two 32-bit halves. RADV checks
+     it with the legacy binding model (`descriptorHeap` and `descriptorBuffer` hidden too), where
+     constant buffers otherwise become addresses; no test reaches UAV counters (vkd3d's HLSL
+     compiler has no counter methods) or the multisampled blit.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
     dualSrcBlend, shaderInt64, textureCompressionBC, dynamicRendering, extendedDynamicState,
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
-Extended dynamic state 1 and 2 and dynamic rendering have since been done (above); the tablet
-then names `dualSrcBlend`, `shaderInt64`, `textureCompressionBC`, `robustBufferAccess2` and
+Extended dynamic state 1 and 2, dynamic rendering and `shaderInt64` have since been done
+(above); the tablet then names `dualSrcBlend`, `textureCompressionBC`, `robustBufferAccess2` and
 `nullDescriptor`. The rest are each larger than the steps before them, one or more sessions
 apiece:
 
 - `robustness2`: dummy resources for null descriptors in each binding model, and vertex fetch
   without `robustBufferAccess2` bounds.
-- `shaderInt64`: DXVK's own shader IR keeps buffer addresses in push data as 64-bit integers;
-  they become 32-bit pairs bitcast to pointers, and the blit's 64-bit sample map is split.
 - `dualSrcBlend`: no single-pass equivalent; needs its own design.
 - `textureCompressionBC`: fallback 3 above.
 
