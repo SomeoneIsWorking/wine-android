@@ -9,3 +9,7 @@
 	path = third_party/malibridge
 	url = https://github.com/SomeoneIsWorking/MaliBridge.git
 	branch = opensu
+[submodule "third_party/dxvk"]
+	path = third_party/dxvk
+	url = https://github.com/SomeoneIsWorking/dxvk.git
+	branch = android

@@ -1,3 +1,10 @@
+---
+id: "0001"
+title: DXVK translates what a phone GPU lacks
+status: in-progress
+created: 2026-11-25
+---
+
 # DXVK translates what a phone GPU lacks
 
 A fork of current DXVK (zlib, tracking upstream releases, v3.1.1 today) whose translation covers
@@ -41,6 +48,49 @@ the fork's fallbacks reach them; that is the only place the layer stays.
 
 MaliBridge (GPL-3.0) is evidence for what drivers lack and which mappings work; no code from it
 enters the fork.
+
+## The Maleoon 910 track
+
+On 2026-12-15 the user made the MatePad (BKY-W09, Maleoon 910) available for this work, so the
+fork is brought up on its driver first; the order above still holds for Vulkan 1.3 drivers.
+
+Decided from `tests/vkcaps` and the fork's own device check on the tablet: fallbacks 1, 2 and 4
+and depth clamp/clip are not gaps there (the driver has clip and cull distances,
+`fillModeNonSolid`, `multiDrawIndirect`, `depthClamp`, `VK_EXT_depth_clip_enable`). The first
+plan fallback that is useful on it is `textureCompressionBC`, but DXVK refuses the device long
+before any image exists: its Vulkan 1.3 baseline is more than the version number. With the fork's
+first two steps, DXVK on the tablet names what is still missing:
+
+    dualSrcBlend, multiViewport, shaderInt64, textureCompressionBC, computeFullSubgroups,
+    dynamicRendering, maintenance4, shaderDemoteToHelperInvocation,
+    shaderZeroInitializeWorkgroupMemory, subgroupSizeControl, extendedDynamicState,
+    extendedDynamicState2, robustBufferAccess2, nullDescriptor, khrLoadStoreOpNone,
+    maintenance5, maintenance6
+
+Order on the Maleoon, one fork commit each:
+
+1. Done: DXVK names every required feature a device lacks, not only the first.
+2. Done: a Vulkan 1.2 device qualifies when it offers the 1.3 features through their promoted
+   extensions (`VK_KHR_synchronization2` and `VK_EXT_inline_uniform_block` on the Maleoon); it
+   must then also offer extended dynamic state 1 and 2, which 1.3 has without a feature bit, and
+   device commands resolve under their KHR or EXT names.
+3. Vulkan 1.3 core the driver lacks: dynamic rendering through render passes (every pass goes
+   through `DxvkCommandList::cmdBeginRendering`, and pipelines get a compatible render pass from
+   their `VkPipelineRenderingCreateInfo`); extended dynamic state 1 and 2 baked into the pipeline
+   state; `maintenance4`; demote as `OpKill`; workgroup memory zeroed by the built-in shaders;
+   subgroup size control optional; load and store op `NONE` as `LOAD` and `STORE`;
+   `maintenance5`/`6` paths. This restores DXVK 1.x's render-pass and pipeline-state model under
+   DXVK 3's code and is the bulk of the track.
+4. The device fallbacks: `textureCompressionBC` (3 above), `multiViewport` (5), `robustness2`,
+   `dualSrcBlend` (6), and `shaderInt64`, which only the Maleoon lacks.
+
+The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until step 4 is done.
+
+`tests/dxvk-native/d3d11_clear.cpp` checks each step on the tablet without Wine: the fork built
+as DXVK native for `aarch64-linux-android31` with the NDK (meson cross file with
+`system = 'android'`, `-Dnative_wayland=enabled` and the other WSIs disabled; the Wayland WSI is
+header-only and makes the factory), run from `/data/local/tmp` with `DXVK_WSI_DRIVER=Wayland`.
+It clears a render target and reads one pixel back, and DXVK logs why a device is refused.
 
 ## Proof
 

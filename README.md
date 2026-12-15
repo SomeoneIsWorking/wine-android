@@ -15,4 +15,8 @@ Built with AI assistance (Claude and other LLMs).
 - `third_party/malibridge`: our fork of MaliBridge (`SomeoneIsWorking/MaliBridge`, branch `opensu`,
   GPL-3.0), whose in-process Vulkan layer emulates the features DXVK needs that the GPU's driver
   lacks. It is built and installed beside Wine, never copied into this repository.
+- `third_party/dxvk`: our fork of current DXVK (`SomeoneIsWorking/dxvk`, branch `android`, zlib),
+  which translates the Vulkan features phone drivers lack (`docs/plans/dxvk-feature-fallbacks.md`).
 - `tests/probe`: an x86 console program that proves translated code ran.
+- `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
+  a device's Vulkan driver without Wine.
