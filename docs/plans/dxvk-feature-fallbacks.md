@@ -12,6 +12,9 @@ the Vulkan features Android drivers lack, so D3D9/10/11 games run without MaliBr
 Each fallback is chosen from the features the driver reports, never from the GPU's name, so one
 build serves Mali, PowerVR, Xclipse, Adreno vendor drivers and the Maleoon.
 
+The player, 2026-12-15 (Fedora): the aim is the latest DXVK playing Windows games on the tablet
+(BKY-W09, Maleoon 910), end to end through Wine, not only the device qualifying.
+
 ## What current drivers lack
 
 DXVK 3.1's required core features and extensions against the Mali driver profiles players'
