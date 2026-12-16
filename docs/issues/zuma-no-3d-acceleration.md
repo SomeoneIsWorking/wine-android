@@ -14,3 +14,8 @@ On the tablet `HKCU\Software\SteamPopCap\ZumasRevenge\Test3D` holds `FailureReas
 Not Supported", written at 16:20 on 2026-12-16 by the first run and not rewritten by later ones.
 The Mac runner showed the same reason under wined3d (openSU issues 254 and 273). The fix is
 planned as DirectDraw and Direct3D 7 in the DXVK fork (`docs/plans/dxvk-ddraw.md`).
+
+The user, 2026-12-16, same tablet and game: the ball animations do not play; balls do not roll and
+nothing rotates. Likely the same root: with Test3D failed the game draws with PopCap's software
+DirectDraw path. To check in the proof run with 3-D on: balls rolling and the frog turning. If they
+are still missing with 3-D on, it is traced as its own issue.
