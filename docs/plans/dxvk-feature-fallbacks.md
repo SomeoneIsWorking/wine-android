@@ -30,6 +30,13 @@ under the validation layer and on the tablet (235 checks, the viewport index ski
 `tests/vk-interface` passes on both; the PC bench under the mask runs 964 and 997 fps with
 `dxvk-cs` at 96%, the fast mode in `docs/plans/benchmarks.md`. The tablet bench needs the screen.
 
+The validation layer cannot be checked on the tablet in a Wine game since `WINE_VULKAN_LAYER` was
+removed: Android's GPU debug layer settings (`enable_gpu_debug_layers`, `gpu_debug_app`) reach the
+app's Java process, but Wine's game processes are started with exec and the loader there gets no
+layer path. A Hades run with those settings logged no layer message, which proves nothing
+(2026-12-16). The native tests (`tests/dxvk-native`, `tests/vk-interface`) remain the device-side
+check.
+
 ## What current drivers lack
 
 DXVK 3.1's required core features and extensions against the Mali driver profiles players'

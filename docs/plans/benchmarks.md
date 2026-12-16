@@ -51,5 +51,8 @@ processes share, is spent and every discard falls back to uncached system memory
 (`docs/issues/dxvk-cs-thread-bound.md`). PC runs compare only with the same heap 2 budget in
 `vulkaninfo`. On both machines DXVK's CS thread is the bound in the fast mode.
 
-Not yet run on the phone: it does not appear in adb's mDNS list. D3D9 and D3D12 benches and the
+With the fork on upstream master (2026-12-16, one run each): the tablet p50 11.2 ms, p99 18.0 ms,
+92.3 fps, `dxvk-cs` 88%, `dxvk-queue` 50%; the phone (HONOR 600, Adreno 722) p50 5.05 ms, p99
+6.68 ms, worst 9.1 ms, 196 fps, `dxvk-cs` 98%, `dxvk-submit` 12%, `dxvk-queue` 10%. The tablet's
+spread between runs is not measured yet, so its drop from 99.5 fps is not yet a finding. D3D9 and D3D12 benches and the
 downloaded set are not started.

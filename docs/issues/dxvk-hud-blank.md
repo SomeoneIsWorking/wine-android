@@ -26,4 +26,8 @@ Upstream master `882df465` creates the view; the fork carries it since its rebas
 (2026-12-16). Not proven on the tablet: that the Maleoon's swap chain takes the composition path
 and that the HUD now shows need the screen.
 
-Next: a tablet screenshot of Hades or the bench with `DXVK_HUD=fps` on HEAD.
+Fixed (2026-12-16): with the fork on master, `dxvk.hud = fps,devinfo` in Snakebird's `dxvk.conf`
+draws the HUD on the tablet over the game's menu (device name, driver, `FPS: 46.1`;
+`scratch/snakebird/hud-111549`). Hades' log on the tablet shows its swap chain as
+`VK_FORMAT_R8G8B8A8_UNORM` in `VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`, the composition path the
+upstream fix covers.
