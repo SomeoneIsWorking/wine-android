@@ -21,6 +21,9 @@ Device commands (adb; --serial picks the device):
                           runs a bench, with CPU per thread and SurfaceFlinger timestats
                           -> scratch/BENCH/LABEL-<time>/
   bench-host BENCH LABEL  the same under this machine's Wine with the fork's x64 DLLs, hidden
+  sample EXE LABEL [--seconds S]
+                          CPU per thread of a running EXE and SurfaceFlinger's timestats over S
+                          seconds, without relaunching -> scratch/sample/LABEL-<time>/
 
 Host commands:
   d3d-host LABEL [--renderer R]
@@ -82,6 +85,10 @@ def main() -> None:
     host_bench = commands.add_parser("bench-host", help="run a bench under this machine's Wine")
     host_bench.add_argument("bench", choices=bench.PROGRAMS)
     host_bench.add_argument("label")
+    running = commands.add_parser("sample", help="sample a running exe's CPU and frame stats")
+    running.add_argument("exe")
+    running.add_argument("label")
+    running.add_argument("--seconds", type=float, default=10.0)
     d3d_host = commands.add_parser("d3d-host", help="run the d3d tests under this machine's Wine")
     d3d_host.add_argument("label")
     d3d_host.add_argument("--renderer", default="vulkan", choices=("vulkan", "gl"))
@@ -111,6 +118,8 @@ def main() -> None:
         bench.measure(target, args.bench, args.renderer, args.label)
     elif args.command == "bench-host":
         bench.measure_host(args.bench, args.label)
+    elif args.command == "sample":
+        bench.sample(target, args.exe, args.label, args.seconds)
     elif args.command == "check":
         checks.check(args.name)
     elif args.command == "d3d-host":

@@ -34,7 +34,7 @@ them. Fixed in the fork (`wineandroid: Cache as many buffers as a BufferQueue ha
 cache in `dlls/wineandroid.drv/buffer_cache.h` has a BufferQueue's 64 slots. `check buffer-cache`
 gives 7 distinct ids with no eviction (the old size-4 cache fails it with 10 failures).
 
-## Second cause: wined3d's Vulkan renderer never shows the front buffer (fixed, tablet run pending)
+## Second cause: wined3d's Vulkan renderer never shows the front buffer (fixed)
 
 In `queuefix-171247` the game creates its swap chain, switches the display to 800x600 and draws,
 but the window stays invisible. The command-stream thread logs `wined3d_texture_vk_prepare_location
@@ -60,10 +60,9 @@ before and none after, and total failures are 829-851 after against 831-853 befo
 fails 3-6 checks per run after against 2-4 before, reading another draw's colour in both builds
 (`wined3d-vk-lost-fill.md`). d3d9 `device` fails the same 547 checks before and after. ddraw1/2/4/7 stop at
 the same check in both builds with the same failures (`Failed to create IDirectDraw instance, hr 0x80070005`).
-The tablet run with Zuma waits for the tablet.
+On the tablet on 2026-12-16 (`scratch/zumas-revenge/fills-182421`) Zuma draws its map screen.
 
-## Third, possible: colour fills lost on the Vulkan renderer (open)
+## Third: colour fills lost on the Vulkan renderer (fixed)
 
-On Fedora a DirectDraw colour fill of an off-screen surface under wined3d's Vulkan renderer leaves
-it black (`wined3d-vk-lost-fill.md`). If the Maleoon shows the same, Zuma's fills will be missing
-once its window shows.
+A DirectDraw colour fill of an off-screen surface under wined3d's Vulkan renderer was dropped
+(`wined3d-vk-lost-fill.md`). With the fix, Zuma's fills show on the tablet (`fills-182421`).

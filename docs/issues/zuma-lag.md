@@ -1,7 +1,17 @@
 # Zuma's Revenge is laggy on the tablet
 
 Reported by the user on 2026-12-16, looking at the MatePad (BKY-W09): Zuma's Revenge runs, but
-lags.
+lags. After the scaling fix the user narrowed it: the frame rate is poor while the game loads,
+which does not happen on a Windows PC.
 
-Not measured yet. Suspect to check first: the front-buffer path (`zuma-no-window.md`) presents
-the swap chain on every write to the front buffer, with swap interval 0.
+Measured in play on the map screen with `sample` (`scratch/sample/zuma-lag-182519`, 10 s):
+
+- the game's main thread uses 97% of a core and is running in user space in about 99% of 200
+  state samples;
+- `wined3d_cs` uses 30% and mostly waits in a futex;
+- SurfaceFlinger counted 418 frames, averaging 42 fps, with no drops at 60 Hz.
+
+The front-buffer path does not present too often. The cost is the game thread's x86 work under
+FEX, including the 32-bit ddraw and wined3d it calls. Loading has not been measured yet; the plan is
+one run that samples during the loading screen: frame pacing, CPU per thread, FEX's translation
+time against execution, and file I/O wait.

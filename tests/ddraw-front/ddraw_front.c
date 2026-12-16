@@ -2,7 +2,7 @@
 // half from a colour fill and a blue right half written through a lock, blitted to the primary
 // every 50 ms. The window shows them only when the
 // renderer displays front-buffer writes. The primary is read back after the blits to tell the
-// front buffer's contents apart from what the window shows.
+// front buffer's contents apart from what the window shows; the last line is PASS or FAIL.
 #define COBJMACROS
 #include <ddraw.h>
 #include <stdio.h>
@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
     IDirectDrawSurface7_GetSurfaceDesc(primary, &primary_desc);
     DWORD red = primary_desc.ddpfPixelFormat.dwRBitMask;
     DWORD blue = primary_desc.ddpfPixelFormat.dwBBitMask;
+    DWORD rgb = red | primary_desc.ddpfPixelFormat.dwGBitMask | blue;
 
     desc = (DDSURFACEDESC2){.dwSize = sizeof(desc), .dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT};
     desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN;
@@ -101,8 +102,9 @@ int main(int argc, char **argv) {
     RECT left = {0, 0, kWidth / 2, kHeight};
     RECT right = {kWidth / 2, 0, kWidth, kHeight};
     fprintf(out, "fill %#lx, write %#lx\n", fill(image, &left, red), write_rect(image, &right, blue));
-    fprintf(out, "image reads %#lx at the left half, %#lx at the right half\n",
-            read_pixel(image, kWidth / 4, kHeight / 2), read_pixel(image, kWidth - kWidth / 4, kHeight / 2));
+    DWORD image_left = read_pixel(image, kWidth / 4, kHeight / 2);
+    DWORD image_right = read_pixel(image, kWidth - kWidth / 4, kHeight / 2);
+    fprintf(out, "image reads %#lx at the left half, %#lx at the right half\n", image_left, image_right);
 
     HRESULT first_error = DD_OK;
     for (int i = 0; i < kFrames; ++i) {
@@ -124,9 +126,13 @@ int main(int argc, char **argv) {
     GetClientRect(window, &client);
     MapWindowPoints(window, NULL, (POINT *)&client, 2);
     LONG middle = (client.top + client.bottom) / 2;
+    DWORD primary_left = read_pixel(primary, client.left + kWidth / 4, middle);
+    DWORD primary_right = read_pixel(primary, client.right - kWidth / 4, middle);
     fprintf(out, "primary reads %#lx at the left half (red %#lx), %#lx at the right half (blue %#lx)\n",
-            read_pixel(primary, client.left + kWidth / 4, middle), red,
-            read_pixel(primary, client.right - kWidth / 4, middle), blue);
+            primary_left, red, primary_right, blue);
+    int pass = first_error == DD_OK && (image_left & rgb) == red && (image_right & rgb) == blue &&
+               (primary_left & rgb) == red && (primary_right & rgb) == blue;
+    fprintf(out, "%s\n", pass ? "PASS" : "FAIL");
     fclose(out);
-    return first_error == DD_OK ? 0 : 1;
+    return pass ? 0 : 1;
 }

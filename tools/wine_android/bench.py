@@ -195,6 +195,29 @@ def measure(device: Device, name: str, renderer: str, label: str) -> Path:
     return out
 
 
+def sample(device: Device, exe: str, label: str, seconds: float) -> Path:
+    """CPU per thread of a running exe and SurfaceFlinger's timestats over a window, without
+    relaunching; saved under scratch/sample/<label>-<time>/."""
+    probe = DeviceProbe(device, "")
+    pid = _pid(probe, exe)
+    if not pid:
+        raise SystemExit(f"{exe} is not running")
+    device.shell("dumpsys SurfaceFlinger --timestats -disable -clear -enable")
+    try:
+        first, start = _threads(probe, pid), time.monotonic()
+        time.sleep(seconds)
+        last, end = _threads(probe, pid), time.monotonic()
+        timestats = device.query("dumpsys SurfaceFlinger --timestats -dump")
+    finally:
+        device.shell("dumpsys SurfaceFlinger --timestats -disable -clear")
+    out = REPO / "scratch" / "sample" / f"{label}-{time.strftime('%H%M%S')}"
+    out.mkdir(parents=True)
+    (out / "cpu.txt").write_text(_cpu_table(first, last, end - start))
+    (out / "timestats.txt").write_text(timestats)
+    print(out)
+    return out
+
+
 def measure_host(name: str, label: str) -> Path:
     """Runs a bench under this machine's Wine with the fork's x64 DLLs, in a hidden window."""
     folder, exe = PROGRAMS[name]

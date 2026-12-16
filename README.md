@@ -26,8 +26,9 @@ Built with AI assistance (Claude and other LLMs).
 - `tests/rwx-protect`: an x86 program that checks `VirtualProtect` and a backward `rep stosb` in
   code that writes its own page, the two FEX and wow64 paths Petite's unpacker needs.
 - `tests/ddraw-front`: a windowed DirectDraw program that blits an image to the primary surface,
-  its left half colour-filled and its right half written through a lock, and reads both back;
-  `d3d-host` runs it with a screenshot under this machine's Wine, with the fork's wined3d.
+  its left half colour-filled and its right half written through a lock, reads both back and
+  prints PASS or FAIL; `d3d-host` runs it with a screenshot under this machine's Wine, with the
+  fork's wined3d.
 - `tests/buffer-cache`: a host check of `wineandroid.drv`'s buffer cache (`check buffer-cache`).
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.

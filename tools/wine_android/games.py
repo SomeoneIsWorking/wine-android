@@ -156,6 +156,7 @@ def launch(device: Device, name: str, renderer: str, winedebug: str | None) -> N
     else:
         device.run_as("rm -f files/winedebug")
     device.run_as(f"rm -rf {PREFIX}/drive_c/logs files/log")
+    device.wake()
     device.shell(f"am start -n {ACTIVITY}")
 
 
@@ -166,7 +167,7 @@ def collect(device: Device, name: str, label: str) -> Path:
     shot = subprocess.run([*device.adb, "exec-out", "screencap", "-p"], check=True,
                           capture_output=True).stdout
     (out / "screen.png").write_bytes(shot)
-    for path in device.run_as(f"ls {PREFIX}/drive_c/logs 2>/dev/null").split():
+    for path in device.run_as(f"if [ -d {PREFIX}/drive_c/logs ]; then ls {PREFIX}/drive_c/logs; fi").split():
         (out / path).write_text(device.run_as(f"cat {PREFIX}/drive_c/logs/{path}"))
     log = device.run_as("if [ -f files/log ]; then cat files/log; fi")
     if log:
