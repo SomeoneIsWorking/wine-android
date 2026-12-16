@@ -145,3 +145,17 @@ now. A game needs drives, input, network (fumarole) and COM, and only the Event 
 at about 4 MB, so none is cut. A second `explorer.exe /desktop` appears only in the run where
 wineboot updates the prefix.
 
+On the HONOR 600, one bench run each, smaps mid-run (2026-12-16; before: the console bench on the
+old Wine, after: the GUI bench on Wine fork `891441d0d89`):
+
+| | before | after |
+|---|---|---|
+| Wine processes, PSS | 640 MB | 279 MB |
+| `conhost.exe`, PSS | 215 MB | gone |
+| helpers, PSS | 266 MB | 133 MB (113 MB without the prefix update's `explorer.exe /desktop`) |
+| Wine processes, anonymous | 567 MB | 175 MB |
+| the bench process, PSS | 158 MB | 146 MB |
+| bench p50 / p99 / fps | 5.05 / 6.68 ms / 196 | 3.64 / 5.13 ms / 270 |
+
+The frame times come from single runs and are not yet weighed against the spread between runs.
+

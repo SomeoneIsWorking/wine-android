@@ -59,5 +59,6 @@ spread between runs is not measured yet, so its drop from 99.5 fps is not yet a 
 The bench links as a GUI program (`-mwindows`, 2026-12-16). As a console program it shared the
 `conhost.exe` of `winestart.cmd`, which stayed alive for the whole run: 187 MB resident and 147 MB
 anonymous on the tablet (266 MB resident on the phone), memory a game launch does not carry. With
-the GUI build the tablet's run has no `conhost.exe`. D3D9 and D3D12 benches and the
+the GUI build the tablet's run has no `conhost.exe`. On the phone with the GUI bench and the Wine fork's shared image
+mappings (one run): p50 3.64 ms, p99 5.13 ms, worst 6.0 ms, 270 fps, `dxvk-cs` 98%. D3D9 and D3D12 benches and the
 downloaded set are not started.
