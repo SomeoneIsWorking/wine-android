@@ -4,9 +4,10 @@ The prefix is its own (build/wine-host-game/prefix), with fumarole's launcher, s
 account staged as on the device. The game runs in its own headless Gamescope, so no screen is
 needed: the run sets the registry values asked for, starts the game, clicks and presses keys at the
 times given, grabs a frame from Gamescope's PipeWire stream every `interval` seconds, then saves the
-game's PopCap registry keys and ends its Gamescope and the prefix's wineserver. With fork_d3d the
-fork's ddraw, d3d9 and wined3d (build host-d3d) sit as native DLLs in the folder the game process
-runs from; without it that folder holds none and this machine's Wine supplies them. Output goes to
+game's PopCap registry keys and ends its Gamescope and the prefix's wineserver. The d3d choice says
+who draws: "wine" leaves it to this machine's Wine, "wined3d-fork" puts the fork's ddraw, d3d9 and
+wined3d (build host-d3d) and "dxvk" the DXVK fork's ddraw, d3d8 and d3d9 (build dxvk) as native DLLs
+in the folder the game process runs from. Output, DXVK's logs included, goes to
 scratch/game-host/<label>-<time>/.
 """
 
@@ -21,13 +22,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import host_d3d, host_prefix
+from . import dxvk, host_d3d, host_prefix
 from .config import BUILD, REPO, Toolchains
 from .games import FUMAROLE_FILES, GAMES, launch_command, steam_env
 
 HOST_DIR = BUILD / "wine-host-game"
 PREFIX = HOST_DIR / "prefix"
-SIZE = ("1280", "800")
+SIZE = ("1920", "1200")  # 16:10 as the tablet, and room for the game's Hi-Res mode
 FRAME_TIMEOUT_S = 10
 REGISTRY_EXPORTS = (r"HKCU\Software\SteamPopCap", r"HKCU\Software\PopCap")
 
@@ -45,22 +46,34 @@ def actions(clicks: list[list[str]], keys: list[list[str]]) -> list[Action]:
     return sorted(found, key=lambda action: action.at)
 
 
-def _env(renderer: str, winedebug: str, fork_d3d: bool) -> dict[str, str]:
-    env = dict(os.environ, WINEPREFIX=str(PREFIX), WINEDEBUG=winedebug, WINE_D3D_CONFIG=f"renderer={renderer}")
-    if fork_d3d:
-        env["WINEDLLOVERRIDES"] = ",".join(name.removesuffix(".dll") for name in host_d3d.MODULES) + "=n,b"
+DXVK_MODULES = ("ddraw.dll", "d3d8.dll", "d3d9.dll")
+D3D_CHOICES = ("wine", "wined3d-fork", "dxvk")
+
+
+def _modules(d3d: str) -> tuple[str, ...]:
+    return {"wine": (), "wined3d-fork": tuple(host_d3d.MODULES), "dxvk": DXVK_MODULES}[d3d]
+
+
+def _env(renderer: str, winedebug: str, d3d: str, out: Path) -> dict[str, str]:
+    env = dict(os.environ, WINEPREFIX=str(PREFIX), WINEDEBUG=winedebug, WINE_D3D_CONFIG=f"renderer={renderer}",
+               DXVK_LOG_PATH=f"Z:{out}")
+    if modules := _modules(d3d):
+        env["WINEDLLOVERRIDES"] = ",".join(name.removesuffix(".dll") for name in modules) + "=n,b"
     # Gamescope takes an empty WAYLAND_DISPLAY as a socket name and exits
     env.pop("WAYLAND_DISPLAY", None)
     return env
 
 
-def _stage_d3d(process_dir: str, fork_d3d: bool) -> None:
+def _stage_d3d(process_dir: str, arch: str, d3d: str) -> None:
     folder = PREFIX / "drive_c" / Path(process_dir.replace("\\", "/"))
-    if fork_d3d:
-        host_d3d.stage_modules(folder)
-        return
-    for name in host_d3d.MODULES:
+    for name in {*host_d3d.MODULES, *DXVK_MODULES}:
         (folder / name).unlink(missing_ok=True)
+    if d3d == "wined3d-fork":
+        host_d3d.stage_modules(folder)
+    elif d3d == "dxvk":
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in DXVK_MODULES:
+            shutil.copyfile(dxvk.INSTALL / arch / name, folder / name)
 
 
 def _stage(tc: Toolchains, folder: str, app: Path) -> None:
@@ -128,25 +141,27 @@ def _display(gamescope: int) -> str:
 
 
 def run(tc: Toolchains, name: str, label: str, renderer: str, values: list[list[str]], seconds: float,
-        interval: float, winedebug: str, steps: list[Action], fork_d3d: bool) -> Path:
+        interval: float, winedebug: str, steps: list[Action], d3d: str) -> Path:
     game = GAMES[name]
     if not game.host_app:
         raise SystemExit(f"{name} has no host_app in games.py")
-    if fork_d3d and not game.process_dir:
+    if d3d != "wine" and not game.process_dir:
         raise SystemExit(f"{name} has no process_dir in games.py")
     app = tc.fumarole_apps / game.host_app
     if not app.is_dir():
         raise SystemExit(f"missing {app}: install the game through fumarole on this machine")
     out = REPO / "scratch" / "game-host" / f"{label}-{time.strftime('%H%M%S')}"
     out.mkdir(parents=True)
-    env = _env(renderer, winedebug, fork_d3d)
+    env = _env(renderer, winedebug, d3d, out)
     host_prefix.ensure(PREFIX, env, None)
     _stage(tc, game.folder, app)
     if game.process_dir:
-        _stage_d3d(game.process_dir, fork_d3d)
+        _stage_d3d(game.process_dir, game.arch, d3d)
     for key, value, data in values:
         subprocess.run(["wine", "reg", "add", f"HKCU\\{key}", "/v", value, "/t", "REG_DWORD", "/d", data, "/f"],
                        env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # the game's session, explorer included, has to start inside Gamescope, not on this machine's display
+    subprocess.run(["wineserver", "-w"], env=env, check=True)
 
     command = ["gamescope", "--backend", "headless", "-W", SIZE[0], "-H", SIZE[1], "--",
                "env", "WAYLAND_DISPLAY=", "wine", *launch_command(game)]

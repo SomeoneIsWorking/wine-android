@@ -1,7 +1,7 @@
 ---
 id: "0016"
 title: 'DirectDraw and Direct3D 7 in the DXVK fork'
-status: planned
+status: in-progress
 created: 2026-12-16
 ---
 
@@ -35,8 +35,8 @@ Sources, in this order:
 PopCap's requirements (openSU issue 273 on the Mac):
 - Test3D uses Direct3D 8, so the game's `d3d8.dll` is DXVK's.
 - The Hi-Res check (`popcapgame1.exe` 0x5bc280) wants the adapter's `Driver` to be a file in
-  System32 dated 2002 or later, or a description holding "nvidia", "radeon" or "ati ". So d3d8,
-  d3d9 and ddraw report an existing driver file.
+  System32 dated 2002 or later, or a description holding "nvidia", "radeon" or "ati ". DXVK's d3d9
+  adapter, which d3d8 and ddraw read, reports `vulkan-1.dll`.
 
 The game runs as `C:\ProgramData\PopCap Games\ZumasRevenge\popcapgame1.exe`, a copy PopCap's
 wrapper makes, so DXVK's DLLs beside `C:\ZumasRevenge` are not in its search path; the launcher has
@@ -51,7 +51,9 @@ left is the i386 ABI returning floats on the x87 stack. No build flag change is 
 
 ## Proof
 
-1. On Fedora: Zuma's Revenge or a DirectDraw/Direct3D 7 test with the fork's ddraw.
+1. On Fedora: Zuma's Revenge or a DirectDraw/Direct3D 7 test with the fork's ddraw. Done on
+   2026-12-16: `tests/ddraw-front` passes, and Zuma passes Test3D, runs in Hi-Res and rolls its
+   balls in level 1 (`docs/issues/zuma-no-3d-acceleration.md`).
 2. One tablet run: 3-D Acceleration and Hi-Res on in the game's options, a frame, and the loading
    measurement of `docs/issues/zuma-lag.md` in the same run.
 

@@ -27,7 +27,7 @@ nothing rotates.
 
 ## Fedora A/B on wined3d's Vulkan renderer
 
-`game-host zumas-revenge LABEL --renderer vulkan --fork-d3d` on Fedora (RX 6700 XT), with the fork's
+`game-host zumas-revenge LABEL --renderer vulkan --d3d wined3d-fork` on Fedora (RX 6700 XT), with the fork's
 ddraw, d3d9 and wined3d, reached level 1 of Adventure through clicks
 (`scratch/game-host/vk-fork-roll-192212`, frames 2 s apart):
 
@@ -41,4 +41,30 @@ ddraw, d3d9 and wined3d, reached level 1 of Adventure through clicks
   Unhandled location WINED3D_LOCATION_DRAWABLE`); the fork's front-buffer fix is what makes the
   software path visible.
 
-Open: whether the frog turns on the tablet. It does on Fedora in the same path.
+The user confirmed on 2026-12-16 (relayed) that the frog turns on the tablet too, so the tablet matches
+Fedora's software path and nothing tablet-specific is left to trace.
+
+## DXVK's DirectDraw on Fedora
+
+With the DXVK fork's ddraw, d3d8 and d3d9 (`game-host zumas-revenge LABEL --renderer vulkan --d3d
+dxvk`, RX 6700 XT), on 2026-12-16:
+
+- Test3D passes: `FailureReason` and `Warning` are empty, and the options show 3-D Acceleration on.
+- Hi-Res set on starts in 1920x1200 and stays on (`scratch/game-host/dxvk-hires6-200640`).
+- Level 1 of Adventure in Hi-Res (`scratch/game-host/dxvk-roll-200756`, frames 4 s apart): the
+  chain advances and the balls roll, their faces turning as they move, which the software path never
+  shows.
+
+What decides Hi-Res, from `popcapgame1.exe` and the game's `compat.cfg`:
+
+- 0x5bc280 accepts the card when the adapter's `Driver`, looked up in System32, is dated 2002 or
+  later, or when the description holds "nvidia", "radeon" or "ati ". DXVK named vendor DLLs
+  (`aticfx32.dll` and others) that do not exist there; the fork now reports `vulkan-1.dll`, the
+  loader DXVK runs on. A Mali description holds none of those words, so the tablet needs the file.
+- The options' "Hi-Res mode is not recommended" question comes from `compat.cfg`
+  `GetAppDefaultRes`: 1200 only for an NVIDIA or ATI vendor ID, 768 MB of RAM, a screen 1000 pixels
+  high and 92 MB of video memory. The tablet's ARM vendor ID makes the game ask; answering yes turns
+  Hi-Res on.
+- The question on Fedora came from the host harness, not from DXVK: the game-host prefix carried a
+  leftover 1024x768 virtual desktop, and the registry writes before a run started the prefix's
+  session on this machine's display. `game-host` now ends that session before starting Gamescope.

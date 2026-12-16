@@ -57,7 +57,7 @@ GAMES = {
         exe="ZumasRevenge.exe",
         folder="ZumasRevenge",
         arch="x32",
-        dlls=("d3d9",),
+        dlls=("ddraw", "d3d8", "d3d9"),
         appid=3620,
         # PopCap's Steam wrapper otherwise relaunches with a -changedir the game rejects
         args=("-changedir",),
@@ -121,8 +121,11 @@ def winestart(game: Game, renderer: str) -> str:
     else:
         # The ARM64EC build runs natively inside an x64 game
         folder = "arm64ec" if game.arch == "x64" else game.arch
+        # beside the program that loads them, which a wrapper may have copied elsewhere
+        target = game.process_dir or game.folder
+        lines.append(f'mkdir "C:\\{target}" 2>nul')
         for dll in game.dlls:
-            lines.append(f"copy /y C:\\dxvk\\{folder}\\{dll}.dll C:\\{game.folder}\\ >nul")
+            lines.append(f'copy /y C:\\dxvk\\{folder}\\{dll}.dll "C:\\{target}\\" >nul')
         lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=n,b")
         lines.append("set DXVK_LOG_PATH=C:\\logs")
     if game.folder:

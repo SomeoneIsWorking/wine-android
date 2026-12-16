@@ -31,7 +31,7 @@ Host commands:
                           under this machine's Wine with the host-d3d modules, in a virtual
                           desktop window -> scratch/d3d-host/LABEL-<time>/
   game-host GAME LABEL [--renderer R] [--reg KEY VALUE DWORD]... [--seconds S] [--interval I]
-            [--winedebug D] [--click T X Y]... [--key T NAME]... [--fork-d3d]
+            [--winedebug D] [--click T X Y]... [--key T NAME]... [--d3d D]
                           a Steam game from fumarole's apps under this machine's Wine, in its own
                           prefix and headless Gamescope: frames every I seconds, clicks and keys
                           at the times given, and the game's PopCap registry keys
@@ -120,9 +120,9 @@ def main() -> None:
     game_host.add_argument("--interval", type=float, default=5.0)
     game_host.add_argument("--winedebug", default="-all", help="WINEDEBUG for the run (in wine.log)")
     game_host.add_argument("--click", nargs=3, action="append", default=[], metavar=("T", "X", "Y"),
-                           help="a left click at X,Y of Gamescope's 1280x800 screen T seconds in")
-    game_host.add_argument("--fork-d3d", action="store_true",
-                           help="load the fork's ddraw, d3d9 and wined3d (build host-d3d) instead of this Wine's")
+                           help="a left click at X,Y of Gamescope's 1920x1200 screen T seconds in")
+    game_host.add_argument("--d3d", default="wine", choices=host_game.D3D_CHOICES,
+                           help="who draws: this Wine, the fork's wined3d (build host-d3d) or DXVK (build dxvk)")
     game_host.add_argument("--key", nargs=2, action="append", default=[], metavar=("T", "NAME"),
                            help="an xdotool key name pressed T seconds in")
     host_check = commands.add_parser("check", help="build and run a host check of fork code")
@@ -157,7 +157,7 @@ def main() -> None:
         checks.check(args.name)
     elif args.command == "game-host":
         host_game.run(tc, args.game, args.label, args.renderer, args.reg, args.seconds, args.interval,
-                     args.winedebug, host_game.actions(args.click, args.key), args.fork_d3d)
+                     args.winedebug, host_game.actions(args.click, args.key), args.d3d)
     elif args.command == "d3d-host":
         host_d3d.test(args.label, args.renderer)
 
