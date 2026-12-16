@@ -172,17 +172,21 @@ Order on the Maleoon, one fork commit each:
      reports a coarser alignment: on RADV with 256 and the descriptor heap and buffer hidden,
      `d3d11_draw` passes under the validation layer and fails the view checks when the context
      writes zero instead; on the tablet it passes every check.
-   - In progress: without `textureCompressionBC`, BC1 to BC5 images hold decoded texels
-     (`getBcDecodedFormat`: RGBA8, R8 or RG8, UNORM, SNORM or sRGB as the BC format is) and keep
+   - Done (2026-12-16): without `textureCompressionBC`, BC images hold decoded texels
+     (`getBcDecodedFormat`: RGBA8, R8 or RG8, UNORM, SNORM or sRGB as the BC format is, and
+     RGBA16F for BC6H) and keep
      the BC format as `DxvkImageCreateInfo::dataFormat`. The adapter decides it
      (`DxvkAdapter::getDecodedImageFormat`) and answers format queries for the decoded format,
      limited to sampling and copies; `DxvkDevice::createImage` makes the image, and views of
      BC formats take the decoded format. Uploads of BC data are not buffer-copy compatible with
      a decoded image, so they take the framebuffer copy, whose pixel shader reads the block for
      its texel and decodes it (`DxvkBcDecoder`). Reading a decoded image back to a buffer is
-     refused with an error. BC6H and BC7 are not decoded yet and report no support.
-     `d3d11_draw` reads a BC1 four-color and transparent block, a BC3 alpha block and a BC4
-     block back as texels.
+     refused with an error. The BC6H and BC7 partition, anchor and mode tables come from
+     bcdec (Unlicense). `d3d11_draw` reads a BC1 four-color and transparent block, a BC3
+     alpha block, a BC4 block, a random block of every BC7 mode and of every BC6H mode
+     (unsigned and signed, plus a reserved mode) back as texels against bcdec's decode; on
+     RADV with the feature and with it hidden, and on the tablet, every block matches, and
+     reading BC6H as signed when it is unsigned fails every BC6H check.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
@@ -190,12 +194,11 @@ On 2026-12-15, after these steps, DXVK on the tablet names what is still missing
     extendedDynamicState2, robustBufferAccess2, nullDescriptor
 
 Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64`, `nullDescriptor`,
-`robustBufferAccess2`, `dualSrcBlend` and BC1 to BC5 have since been done (above). On
+`robustBufferAccess2`, `dualSrcBlend` and BC1 to BC7 have since been done (above). On
 2026-12-15 DXVK accepts the Maleoon: `d3d11_clear` clears and reads back on the tablet, and
 `d3d11_draw` passes there except one check (the buffer view offset, done since), and skips the viewport index test, which D3D11 refuses
 on a device without the feature. Left for this step:
 
-- BC6H and BC7 decoding.
 - Storage image writes without a format: the device has neither
   `shaderStorageImageWriteWithoutFormat` nor `VK_KHR_format_feature_flags2`, and built-in shaders
   write storage images declared without one (validation layer, `VUID-RuntimeSpirv-apiVersion-07954`).

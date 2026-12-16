@@ -70,3 +70,10 @@ void cs_store(uint3 id : SV_GroupThreadID)
     store_image[id.xy] = float4(id.x * 0.25, id.y * 0.25, 0.5, 1.0);
     store_buffer[id.y * 4 + id.x] = float4(id.x * 0.25, 0.0, 1.0, 1.0);
 }
+
+// cs_5_0 cs_block_float
+[numthreads(4, 4, 1)]
+void cs_block_float(uint3 id : SV_GroupThreadID)
+{
+    result.Store3((id.y * 4 + id.x) * 12, asuint(block_texture.Load(int3(id.xy, 0)).rgb));
+}
