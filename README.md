@@ -22,6 +22,8 @@ Built with AI assistance (Claude and other LLMs).
 - `tests/probe`: an x86 console program that proves translated code ran.
 - `tests/dll-load`: an x86 program that loads one DLL and looks up one export, for packed DLLs
   whose own loader stub must run under FEX.
+- `tests/rwx-protect`: an x86 program that checks `VirtualProtect` and a backward `rep stosb` in
+  code that writes its own page, the two FEX and wow64 paths Petite's unpacker needs.
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.
 - `tests/vk-interface`: a plain Vulkan program that checks stage interfaces and `gl_DrawID` on a

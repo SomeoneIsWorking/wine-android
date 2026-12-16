@@ -1,37 +1,41 @@
-# Zuma's Revenge stops at "Can't find bass.dll." on the tablet
+# Zuma's Revenge stopped at "Can't find bass.dll." on the tablet (fixed)
 
 On 2026-12-16 the coordinator passed on the user's request to run Zuma's Revenge (Steam 3620) on
 the MatePad (BKY-W09), locally under Wine + FEX with fumarole's steamclient. It reaches its title
 screen on Fedora under wine-staging 11.23 with the same fumarole build (44bbffc).
 
 Observed: fumarole-launch starts `ZumasRevenge.exe -changedir`, PopCap's wrapper unpacks and starts
-`C:\ProgramData\PopCap Games\ZumasRevenge\popcapgame1.exe`, which shows "Can't find bass.dll." and
-stops before it loads the steamclient (`scratch/zumas-revenge/tablet-2-162125`).
+`C:\ProgramData\PopCap Games\ZumasRevenge\popcapgame1.exe`, which showed "Can't find bass.dll." and
+stopped before it loaded the steamclient (`scratch/zumas-revenge/tablet-2-162125`).
 
-Cause: FEX-2611.1's page-tracking self-modifying-code detection (`SMCChecks=mtrack`, the default)
-runs stale translated code from `bass.dll`'s Petite packer stub. The file is intact on the device.
-The stub patches its own code with `VirtualProtect(addr, 1, PAGE_EXECUTE_READWRITE)`, a write, then
-`VirtualProtect(page, PAGE_EXECUTE_READ)`, inside a module that turns DEP off. After that the
-stub's `DllMain` calls `GetProcAddress(kernel32, "")` and returns FALSE in the game, or raises
-`EXCEPTION_PRIV_INSTRUCTION` at `bass.dll+26011` when relocated. Wine's own image mapping is not
-involved: the patched section starts at file offset 0x1200, so it is read into anonymous memory
-as it was before the fork's file-mapping change.
+`bass.dll` is Petite-packed. Its stub unpacks into its own image under 1-byte
+`VirtualProtect(PAGE_EXECUTE_READWRITE)` windows, and two faults broke it under FEX WoW64:
 
-Reproduction without the game: `tests/dll-load` (x86) loads `C:\ZumasRevenge\bass.dll` and looks up
-`BASS_GetVersion`. Build it with llvm-mingw's `i686-w64-mingw32-clang -O2 -static -mwindows -o
-build/dll-load/dll_load.exe tests/dll-load/dll_load.c`, stage it with `put build/dll-load dll-load`
-after `put`ting the game, and run `launch dll-load wined3d`; the result is `C:\logs\dll-load.txt`.
+- `third_party/wine` `dlls/wow64/virtual.c:wow64_NtProtectVirtualMemory` passed the guest's
+  old-protection pointer to the Unix side. When it pointed into a page FEX had write-protected to
+  track code changes, the store faulted in Unix code, where FEX cannot unprotect the page, and
+  `VirtualProtect` failed with `ERROR_NOACCESS`. Fixed by storing it from wow64.
+- `third_party/fex` `FEXCore/Source/Interface/Core/OpcodeDispatcher.h:StoreDF` kept the direction
+  flag only in the JIT's register cache until block end. A write to the block's own page is handled
+  inline by rebuilding state mid-block and single-stepping; the rebuilt state had a stale DF, so the
+  stub's `std; ...; rep stosb; cld` filled forward and corrupted the unpacked code (privileged
+  instruction, or `GetProcAddress(kernel32, "")` from `DllMain`). Fixed by writing DF through to
+  the context. `FEX_MAXINST=1` and `2` hid the fault, `4` showed it.
 
-- default FEX settings: `LoadLibrary C:\ZumasRevenge\bass.dll failed: 3221225622` (privileged
-  instruction);
-- `FEX_SMCCHECKS=full`: `loaded C:\ZumasRevenge\bass.dll at 01CC0000, BASS_GetVersion at 01CE0578`.
+`FEX_SMCCHECKS=full` also loaded the DLL, because it validates every block before running it; it
+is not the fix.
 
-With `FEX_SMCCHECKS=full` the game gets past `bass.dll`, but `popcapgame1.exe` then runs one
-thread at 100% for over two minutes without a window or a steamclient line
-(`scratch/zumas-revenge/smc-full-2-163328`). Full checking validates every block before it runs,
-so it is no fix.
+Checks, both x86 and run with FEX's default settings (`put` the program's build dir, then
+`launch <name> wined3d`; the result is in `C:\logs`):
 
-Proper fix: find the write that FEX's `InvalidationTracker` (`Source/Windows/Common/InvalidationTracker.cpp`)
-misses in this sequence (a WoW64 module with DEP off, 1-byte `VirtualProtect` RWX windows on
-image pages) and fix it in a FEX fork pinned here, with `tests/dll-load` as its check. Not done
-in this pass.
+- `tests/rwx-protect` (`i686-w64-mingw32-clang -O2 -Wall -Wextra -Werror -static -mwindows -o
+  build/rwx-protect/rwx_protect.exe tests/rwx-protect/rwx_protect.c`): before, `VirtualProtect
+  failed: error 998` and `rep stosb with DF set filled the wrong bytes: 00 00 00 aa | aa aa aa 00`;
+  after, `VirtualProtect succeeded: error 0, old 0x4` and `filled backwards: aa aa aa aa | 00 00 00 00`.
+- `tests/dll-load` (same flags, `tests/dll-load/dll_load.c`, after `put`ting the game): before,
+  `LoadLibrary C:\ZumasRevenge\bass.dll failed: 3221225622`; after, `loaded
+  C:\ZumasRevenge\bass.dll at 01160000, BASS_GetVersion at 01180578`.
+
+In the game (`launch zumas-revenge dxvk`, `scratch/zumas-revenge/fexfix-170520`) `bass.dll` loads,
+fumarole serves `SteamClient008` and nine other interfaces, signs in and posts the user's stats.
+No game window shows yet: `docs/issues/zuma-no-window.md`.

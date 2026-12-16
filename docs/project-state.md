@@ -4,7 +4,7 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 
 | Capability | State |
 |---|---|
-| FEX `libarm64ecfex.dll` and `libwow64fex.dll` (llvm-mingw 20261117, FEX-2611.1) | verified: build with FEX CI's flags (LTO off) |
+| FEX `libarm64ecfex.dll` and `libwow64fex.dll` (llvm-mingw 20261117, the FEX fork on FEX-2611.1) | verified: build with FEX CI's flags (LTO off) |
 | FEX UnixLib on Android | missing: `shm_open` does not exist in bionic; FEX runs without it |
 | Wine 11.22 for `aarch64-linux-android` with `arm64ec,aarch64,i386` PE | verified on the tablet: `wine cmd /c echo hi` makes the prefix, runs wineboot and prints `hi` |
 | x86-64 console program under Wine + FEX on the tablet | verified: `tests/probe` built x86-64 prints `sizeof(void*)=8 vendor=GenuineIntel arch=9 cpus=8` through `libarm64ecfex.dll` |
@@ -21,7 +21,7 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | Sound | verified: the Wine fork's AAudio driver (`wineaaudio.drv`) plays Hades' sound on the HONOR 600; the user heard it play correctly on 2026-12-16 (`docs/issues/hades-phone-no-sound.md`) |
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
 | TLS (Schannel through GnuTLS) | verified on the MatePad: fumarole's steamclient connects to a Steam CM over TLS and signs in; root certificates come from `/etc/security/cacerts` |
-| Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet; on 2026-12-16 with fumarole 44bbffc Snakebird still signs in (21 interfaces served, its stats read) and shows its menu; Zuma's Revenge (3620) is blocked by FEX's code-modification tracking in its Petite-packed `bass.dll` (`docs/issues/zuma-petite-smc.md`) |
+| Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet; on 2026-12-16 with fumarole 44bbffc Snakebird still signs in (21 interfaces served, its stats read) and shows its menu; Zuma's Revenge's Petite-packed `bass.dll` loads under default FEX settings since the FEX fork keeps DF in the context and wow64 stores `VirtualProtect`'s old protection from the PE side (`docs/issues/zuma-petite-smc.md`), and the game then signs in through `SteamClient008` and reads its stats, but shows no window yet (`docs/issues/zuma-no-window.md`) |
 | Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; on the PC under Wine with RADV about 1100 fps, `dxvk-cs` again at 97-99%; not yet run on the phone (`docs/plans/benchmarks.md`) |
 | Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
 
@@ -61,6 +61,14 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
   swap chain failed with `VK_ERROR_SURFACE_LOST_KHR`.
 - `wineandroid: Keep the screen on while the activity is shown.` A game played with a controller
   gives no touch input, so the screen timed out and the hidden surface stopped presenting.
+- `wow64: Store NtProtectVirtualMemory's old protection from the PE side.` Stored from the Unix side,
+  a write to a page FEX had write-protected to track code changes faulted where FEX cannot catch it,
+  and `VirtualProtect` failed with `ERROR_NOACCESS`.
+
+The FEX fork (`SomeoneIsWorking/FEX`, branch `android`, on FEX-2611.1) adds:
+
+- `OpcodeDispatcher: Write DF through to the context.` State rebuilt mid-block for an inline
+  self-modifying-code fault read a stale direction flag, so a backward `rep stosb` filled forward.
 
 ## Building
 

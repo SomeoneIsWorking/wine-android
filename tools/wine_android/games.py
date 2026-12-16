@@ -67,6 +67,12 @@ GAMES = {
         arch="x32",
         args=("C:\\ZumasRevenge\\bass.dll", "BASS_GetVersion", "C:\\logs\\dll-load.txt"),
     ),
+    "rwx-protect": Game(
+        exe="rwx_protect.exe",
+        folder="rwx-protect",
+        arch="x32",
+        args=("C:\\logs\\rwx-protect.txt",),
+    ),
     "hades": Game(
         exe="Hades.exe",
         folder="Hades\\x64",

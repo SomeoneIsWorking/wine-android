@@ -4,7 +4,8 @@
 	branch = android
 [submodule "third_party/fex"]
 	path = third_party/fex
-	url = https://github.com/FEX-Emu/FEX.git
+	url = https://github.com/SomeoneIsWorking/FEX.git
+	branch = android
 [submodule "third_party/dxvk"]
 	path = third_party/dxvk
 	url = https://github.com/SomeoneIsWorking/dxvk.git
