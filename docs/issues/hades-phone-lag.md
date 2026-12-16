@@ -118,3 +118,30 @@ run), two `winedevice.exe` (30 and 37 MB), `services`, `plugplay`, `svchost`, `r
 console program, so its runs also carry a `conhost.exe` of 266 MB resident that a game launch no
 longer has. Bench results on the phone therefore run under more memory pressure than a game.
 
+Per-process overhead cut (2026-12-16). The helpers' anonymous memory was almost all private copies
+of Wine's PE DLLs: the Wine fork read every image into anonymous memory on Android, because SELinux
+denies execute on a private file mapping once it was written (execmod). Each process paid 15 to 30
+MB for its own copy. The fork now maps every section from the file and reads into anonymous memory
+only an executable section that relocations or ARM64X fixups write
+(`dlls/ntdll/unix/virtual.c`, `exec_section_written`). Tablet, D3D11 bench run, smaps mid-run, no
+SELinux denial logged:
+
+| | before | after |
+|---|---|---|
+| Wine processes, PSS (bench included) | 416 MB | 254 MB |
+| helpers, PSS (bench excluded) | 278 MB | 129 MB |
+| Wine processes, anonymous | 385 MB | 183 MB |
+| a small helper (`rpcss`, `svchost`), anonymous | 17 MB | 3 MB |
+| the bench process, anonymous | 124 MB | 95 MB |
+| bench p50 | 10.9 ms | 11.0 ms |
+
+What each remaining helper is for, read from Wine: `start.exe /exec` is the parent of a process
+started from Unix and holds a job object, so killing it ends the child; `explorer.exe
+/desktop=shell` owns the Android desktop (71 MB PSS, the largest); `services.exe` runs the
+services below; the two `winedevice.exe` host the drivers (mountmgr for drives, nsiproxy for the
+network, winebus for input); `plugplay.exe` sends device notifications; `rpcss.exe` serves COM;
+`svchost.exe -k LocalServiceNetworkRestricted` is the Event Log. Each of these is 4 to 10 MB PSS
+now. A game needs drives, input, network (fumarole) and COM, and only the Event Log is optional,
+at about 4 MB, so none is cut. A second `explorer.exe /desktop` appears only in the run where
+wineboot updates the prefix.
+
