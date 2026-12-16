@@ -68,3 +68,15 @@ What decides Hi-Res, from `popcapgame1.exe` and the game's `compat.cfg`:
 - The question on Fedora came from the host harness, not from DXVK: the game-host prefix carried a
   leftover 1024x768 virtual desktop, and the registry writes before a run started the prefix's
   session on this machine's display. `game-host` now ends that session before starting Gamescope.
+
+## First tablet run on DXVK
+
+2026-12-16, MatePad (BKY-W09), `scratch/zumas-revenge/dxvk-201506`: the game loads through DXVK's
+ddraw (DirectDraw compatibility mode, an 800x600 swapchain), but the screen stays black 90 s
+in. DXVK failed two fixed-function pipelines with `VK_ERROR_OUT_OF_HOST_MEMORY` on the Maleoon 910.
+Not traced yet.
+
+DXVK already reports the Maleoon (vendor 0x19e5) as an AMD Radeon RX 6700 XT (0x1002, 0x73df):
+upstream hides vendors other than AMD, NVIDIA and Intel. The game's start-up `compat.cfg` check
+still logs `isHiResHardware = false`, because at that point the vendor comes from Wine's
+`EnumDisplayDevicesA` device ID, not from Direct3D.

@@ -22,3 +22,11 @@ The front-buffer path does not present too often. The cost is the game thread's 
 FEX, including the 32-bit ddraw and wined3d it calls. Loading has not been measured yet; the plan is
 one run that samples during the loading screen: frame pacing, CPU per thread, FEX's translation
 time against execution, and file I/O wait.
+
+## Loading on DXVK, 2026-12-16
+
+On the MatePad with DXVK's ddraw (`scratch/sample/dxvk-load-201429`, 45 s from 12 s after
+launch), SurfaceFlinger saw 83 frames, most of them 550 ms apart. The game's main thread used 66 %
+of a core. dsound's two mixer threads used 2.7 % and 2.5 %, DXVK's threads under 1 % each, and the
+other game threads under 2 %. The game reports `Resource Loading Time: 42279` ms. The main thread is
+the owner; the sample does not split FEX's JIT from execution, and I/O wait was not measured.
