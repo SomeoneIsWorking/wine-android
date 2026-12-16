@@ -51,6 +51,22 @@ GAMES = {
         args=("-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "800",
               "-logFile", "C:\\logs\\snakebird.log"),
     ),
+    "zumas-revenge": Game(
+        exe="ZumasRevenge.exe",
+        folder="ZumasRevenge",
+        arch="x32",
+        dlls=("d3d9",),
+        appid=3620,
+        # PopCap's Steam wrapper otherwise relaunches with a -changedir the game rejects
+        args=("-changedir",),
+    ),
+    # tests/dll-load against Zuma's Revenge's Petite-packed bass.dll; needs that game put first
+    "dll-load": Game(
+        exe="dll_load.exe",
+        folder="dll-load",
+        arch="x32",
+        args=("C:\\ZumasRevenge\\bass.dll", "BASS_GetVersion", "C:\\logs\\dll-load.txt"),
+    ),
     "hades": Game(
         exe="Hades.exe",
         folder="Hades\\x64",
@@ -88,7 +104,7 @@ def winestart(game: Game, renderer: str) -> str:
             f"set SteamAppId={game.appid}",
             "set FUMAROLE_CONFIG_DIR=C:\\fumarole\\config",
             "set FUMAROLE_DATA_DIR=C:\\fumarole\\data",
-            "set LUCENT_LOG_FILE=C:\\logs\\steamclient.log",
+            "set FUMAROLE_LOG_FILE=C:\\logs\\steamclient.log",
         ]
         command = ["C:\\fumarole\\fumarole-launch.exe", f"C:\\{game.folder}\\{game.exe}",
                    *game.args]
