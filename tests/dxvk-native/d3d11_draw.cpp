@@ -3,7 +3,8 @@
 // blending, vertices from a strided vertex buffer, an MSAA resolve, two viewports with a shader
 // that selects one, a vertex output wider than the pixel shader reads, groupshared memory in
 // compute, zeroes read from unbound resources, buffer accesses through views at an offset below the
-// device's alignment and past a view's end (loads read zero, stores and atomics are dropped), BC blocks read back as texels, and a frame shaped like Hades':
+// device's alignment and past a view's end (loads read zero, stores and atomics are dropped),
+// stores to images and typed buffers whose shaders declare no format, a UAV clear and GenerateMips, BC blocks read back as texels, and a frame shaped like Hades':
 // an indexed draw into a screen-sized typeless BGRA target, sampled into a BGRA target, and
 // Hades' sprite vertex shader, whose inputs and outputs share their names.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
@@ -100,6 +101,7 @@ public:
         m_device->CreateComputeShader(cs_null, sizeof(cs_null), nullptr, &m_csNull);
         m_device->CreateComputeShader(cs_bounds, sizeof(cs_bounds), nullptr, &m_csBounds);
         m_device->CreateComputeShader(cs_block, sizeof(cs_block), nullptr, &m_csBlock);
+        m_device->CreateComputeShader(cs_store, sizeof(cs_store), nullptr, &m_csStore);
 
         D3D11_VIEWPORT viewport = {0.0f, 0.0f, float(Size), float(Size), 0.0f, 1.0f};
         m_context->RSSetViewports(1, &viewport);
@@ -111,7 +113,7 @@ public:
         return m_vs && m_vsBuffer && m_layout && m_ps && m_psDual && m_vsWide && m_psNarrow &&
                m_psSample && m_vsColorTex && m_psLateTex && m_psLateSample &&
                m_cs && m_csNull &&
-               m_csBounds && m_csBlock;
+               m_csBounds && m_csBlock && m_csStore;
     }
 
     void depthTest()
@@ -670,6 +672,51 @@ public:
                    {0xff0000c8u, 0xff000064u, 0xff0000bau, 0xff0000c8u});
     }
 
+    // RGBA8 resources written through shader stores, a clear and mip generation, which the
+    // shaders behind them declare without a format.
+    void storageWriteTest()
+    {
+        ID3D11Texture2D *image = createTexture(4, 1, D3D11_BIND_UNORDERED_ACCESS, 0, nullptr);
+        ID3D11Buffer *buffer = createBuffer(16, 4, D3D11_BIND_UNORDERED_ACCESS, 0, 0u);
+        D3D11_UNORDERED_ACCESS_VIEW_DESC desc = {};
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        desc.Buffer.NumElements = 16;
+        ID3D11UnorderedAccessView *uavs[2] = {};
+        m_device->CreateUnorderedAccessView(image, nullptr, &uavs[0]);
+        m_device->CreateUnorderedAccessView(buffer, &desc, &uavs[1]);
+
+        m_context->CSSetShader(m_csStore, nullptr, 0);
+        m_context->CSSetUnorderedAccessViews(3, 2, uavs, nullptr);
+        m_context->Dispatch(1, 1, 1);
+        ID3D11UnorderedAccessView *noUavs[2] = {};
+        m_context->CSSetUnorderedAccessViews(3, 2, noUavs, nullptr);
+
+        checkNear("image store writes the texel", readTexel(image, 0, 1, 2), 0xff808040u);
+        checkNear("typed buffer store writes the element", readBack(buffer, 16)[2], 0xffff0080u);
+
+        const float green[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+        m_context->ClearUnorderedAccessViewFloat(uavs[0], green);
+        check("UAV clear writes the texel", readTexel(image, 0, 3, 3), Green);
+
+        const unsigned texels[4] = {Red, Red, Blue, Blue};
+        ID3D11Texture2D *mips = createTexture(2, 2,
+            D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET, D3D11_RESOURCE_MISC_GENERATE_MIPS,
+            texels);
+        ID3D11ShaderResourceView *view = nullptr;
+        m_device->CreateShaderResourceView(mips, nullptr, &view);
+        m_context->GenerateMips(view);
+        checkNear("GenerateMips averages the texels", readTexel(mips, 1, 0, 0), 0xff800080u);
+
+        view->Release();
+        mips->Release();
+        for (auto *uav : uavs) {
+            uav->Release();
+        }
+        buffer->Release();
+        image->Release();
+    }
+
     int failures() const
     {
         return m_failures;
@@ -718,6 +765,51 @@ private:
         ID3D11UnorderedAccessView *view = nullptr;
         m_device->CreateUnorderedAccessView(buffer, &uav, &view);
         return view;
+    }
+
+    // A square RGBA8 texture; with initial data, mip 0 holds the texels and the rest is zero.
+    ID3D11Texture2D *createTexture(UINT size, UINT mips, UINT bind, UINT misc, const unsigned *texels)
+    {
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = size;
+        desc.Height = size;
+        desc.MipLevels = mips;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = bind;
+        desc.MiscFlags = misc;
+        const std::vector<unsigned> zero(size * size);
+        std::vector<D3D11_SUBRESOURCE_DATA> data(mips);
+        for (UINT i = 0; i < mips; i++) {
+            data[i] = {i == 0 && texels ? texels : zero.data(), (size >> i) * 4, 0};
+        }
+        ID3D11Texture2D *texture = nullptr;
+        m_device->CreateTexture2D(&desc, data.data(), &texture);
+        return texture;
+    }
+
+    unsigned readTexel(ID3D11Texture2D *texture, UINT mip, UINT x, UINT y)
+    {
+        D3D11_TEXTURE2D_DESC desc = {};
+        texture->GetDesc(&desc);
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.MiscFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ID3D11Texture2D *staging = nullptr;
+        m_device->CreateTexture2D(&desc, nullptr, &staging);
+        m_context->CopyResource(staging, texture);
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        m_context->Map(staging, mip, D3D11_MAP_READ, 0, &mapped);
+        const auto *row = static_cast<const unsigned char *>(mapped.pData) + y * mapped.RowPitch;
+        unsigned texel = 0;
+        std::memcpy(&texel, row + x * 4, 4);
+        m_context->Unmap(staging, mip);
+        staging->Release();
+        return texel;
     }
 
     std::vector<unsigned> readBack(ID3D11Buffer *buffer, UINT dwords)
@@ -986,6 +1078,7 @@ private:
     ID3D11ComputeShader *m_csNull = nullptr;
     ID3D11ComputeShader *m_csBounds = nullptr;
     ID3D11ComputeShader *m_csBlock = nullptr;
+    ID3D11ComputeShader *m_csStore = nullptr;
     int m_failures = 0;
 };
 
@@ -1015,6 +1108,7 @@ int main()
     harness.nullResourceTest();
     harness.boundsTest();
     harness.blockCompressionTest();
+    harness.storageWriteTest();
     std::printf("%d failures\n", harness.failures());
     return harness.failures() == 0 ? 0 : 1;
 }

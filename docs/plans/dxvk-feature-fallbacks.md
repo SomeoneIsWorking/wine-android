@@ -199,8 +199,13 @@ on a device without the feature. Left for this step:
 - Storage image writes without a format: the device has neither
   `shaderStorageImageWriteWithoutFormat` nor `VK_KHR_format_feature_flags2`, and built-in shaders
   write storage images declared without one (validation layer, `VUID-RuntimeSpirv-apiVersion-07954`).
-  The fork enables both features where a device has them (the Adreno 722 does); a fallback for
-  devices without them is still to do.
+  The fork enables both features where a device has them (the Adreno 722 does). On 2026-12-16
+  `d3d11_draw` stores to an RGBA8 image and typed buffer from a shader that declares no format,
+  clears the image as a UAV and runs `GenerateMips`, and the tablet writes every texel right, so
+  no picture shows this gap yet; it stays a validation error. A fallback needs the format in
+  each shader: game shaders compiled per bound UAV format (a pipeline variant whenever a format
+  changes), built-in shaders with the formats they know, and another path where SPIR-V has no
+  storage format, such as BGRA8. Not started; a defect that shows on the device decides it.
 - Hades (D3D11) through Wine with the fork: it draws its menu on the tablet since 2026-12-16
   (`docs/issues/hades-black-on-dxvk-fork.md`), and the MaliBridge layer, the Wine
   `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route are gone since.

@@ -59,3 +59,14 @@ void cs_block(uint3 id : SV_GroupThreadID)
     uint4 c = uint4(round(saturate(block_texture.Load(int3(id.xy, 0))) * 255.0));
     result.Store((id.y * 4 + id.x) * 4, c.x | (c.y << 8) | (c.z << 16) | (c.w << 24));
 }
+
+RWTexture2D<float4> store_image : register(u3);
+RWBuffer<float4> store_buffer : register(u4);
+
+// cs_5_0 cs_store
+[numthreads(4, 4, 1)]
+void cs_store(uint3 id : SV_GroupThreadID)
+{
+    store_image[id.xy] = float4(id.x * 0.25, id.y * 0.25, 0.5, 1.0);
+    store_buffer[id.y * 4 + id.x] = float4(id.x * 0.25, 0.0, 1.0, 1.0);
+}
