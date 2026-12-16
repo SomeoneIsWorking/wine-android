@@ -1,0 +1,46 @@
+# DirectDraw and Direct3D 7 in the DXVK fork
+
+Asked by the user on 2026-12-16 (relayed by the coordinator, tablet MatePad BKY-W09 in view): add
+DirectDraw and Direct3D 7 to the DXVK fork itself as a DXVK front end, so DirectDraw games such as
+Zuma's Revenge run on DXVK instead of wined3d. Zuma reports 3-D acceleration and Hi-Res as
+unsupported on the tablet (`docs/issues/zuma-no-3d-acceleration.md`).
+
+## Design
+
+`ddraw.dll` in the fork (`SomeoneIsWorking/dxvk`, branch `android`, zlib) implements `IDirectDraw`
+to `IDirectDraw7`, its surfaces, palette and clipper, `IDirect3D7`, `IDirect3DDevice7` and
+`IDirect3DVertexBuffer7` over DXVK's d3d9, the way DXVK's d3d8 sits on d3d9: it creates an
+`IDirect3D9` and an `IDirect3DDevice9` and draws through them, with a private bridge interface
+only where the public d3d9 API cannot express a DirectDraw operation.
+
+Sources, in this order:
+
+1. The DXMT fork's `src/ddraw` (`SomeoneIsWorking/dxmt`, branch `d3d9`). It is this project's own
+   code, about 5100 lines, already implementing `IDirectDraw7`, `IDirect3DDevice7` and the clipper
+   over a d3d9. Its headers say its behaviour follows Wine's LGPL ddraw. A line comparison against
+   `dlls/ddraw` in the Wine fork found 2 matching lines of 5135, both single caps assignments, so it
+   is not a copy. It is ported onto DXVK's d3d9: its uses of DXMT's internal d3d9 classes
+   (`MTLD3D9Interface`, `MTLD3D9Device`, `MTLD3D9Surface`, `MTLD3D9SwapChain`) become d3d9 COM
+   calls or the bridge.
+2. d7vk and dxwrapper's Dd7to9: only where (1) lacks something, only under a permissive licence,
+   with attribution.
+
+PopCap's requirements (openSU issue 273 on the Mac):
+- Test3D uses Direct3D 8, so the game's `d3d8.dll` is DXVK's.
+- The Hi-Res check (`popcapgame1.exe` 0x5bc280) wants the adapter's `Driver` to be a file in
+  System32 dated 2002 or later, or a description holding "nvidia", "radeon" or "ati ". So d3d8,
+  d3d9 and ddraw report an existing driver file.
+
+The game runs as `C:\ProgramData\PopCap Games\ZumasRevenge\popcapgame1.exe`, a copy PopCap's
+wrapper makes, so DXVK's DLLs beside `C:\ZumasRevenge` are not in its search path; the launcher has
+to place them where that process loads them.
+
+Before the tablet run, check whether the 32-bit Wine PE, wined3d and DXVK builds use x87 maths
+(mingw's i686 default). On the Mac, building them with SSE cut Zuma's Hi-Res loading under Rosetta
+from 285 s to 63 s, and FEX emulates x87 slowly too.
+
+## Proof
+
+1. On Fedora: Zuma's Revenge or a DirectDraw/Direct3D 7 test with the fork's ddraw.
+2. One tablet run: 3-D Acceleration and Hi-Res on in the game's options, a frame, and the loading
+   measurement of `docs/issues/zuma-lag.md` in the same run.
