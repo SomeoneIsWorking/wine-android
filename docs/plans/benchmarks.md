@@ -1,3 +1,10 @@
+---
+id: "0008"
+title: "Repeatable benchmarks"
+status: in-progress
+created: 2026-12-16
+---
+
 # Repeatable benchmarks
 
 On 2026-12-16 the user (relayed by the coordinator) said a game's main menu is no measurement

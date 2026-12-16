@@ -1,3 +1,10 @@
+---
+id: "0013"
+title: 'Zuma''s Revenge gets the pointer at the wrong place on the tablet'
+status: resolved
+created: 2026-12-16
+---
+
 # Zuma's Revenge gets the pointer at the wrong place on the tablet (fixed)
 
 Reported by the user on 2026-12-16, on the MatePad (BKY-W09): in Zuma's Revenge the mouse

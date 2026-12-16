@@ -1,3 +1,10 @@
+---
+id: "0006"
+title: "DXVK's CS thread bounds the D3D11 bench"
+status: investigating
+created: 2026-12-16
+---
+
 # DXVK's CS thread bounds the D3D11 bench
 
 On 2026-12-16 the D3D11 bench (`bench/d3d11`, `docs/plans/benchmarks.md`) is bound by `dxvk-cs`

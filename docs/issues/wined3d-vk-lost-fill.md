@@ -1,3 +1,10 @@
+---
+id: "0011"
+title: 'DirectDraw colour fills are lost on wined3d''s Vulkan renderer'
+status: resolved
+created: 2026-12-16
+---
+
 # DirectDraw colour fills are lost on wined3d's Vulkan renderer (fixed)
 
 Seen on 2026-12-16 on Fedora (RADV, RX 6700 XT) with `tests/ddraw-front` under `d3d-host`

@@ -1,3 +1,10 @@
+---
+id: "0005"
+title: "Hades plays without sound on Android"
+status: resolved
+created: 2026-12-15
+---
+
 # Hades plays without sound on Android
 
 On 2026-12-15 the user reported that Hades on the HONOR 600 (VKJ-NX9, Android 17) runs without

@@ -1,3 +1,10 @@
+---
+id: "0009"
+title: 'Zuma''s Revenge stopped at "Can''t find bass.dll." on the tablet'
+status: resolved
+created: 2026-12-16
+---
+
 # Zuma's Revenge stopped at "Can't find bass.dll." on the tablet (fixed)
 
 On 2026-12-16 the coordinator passed on the user's request to run Zuma's Revenge (Steam 3620) on

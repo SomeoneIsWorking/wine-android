@@ -1,3 +1,10 @@
+---
+id: "0003"
+title: "Hades shows no frame through the DXVK fork on the Maleoon 910"
+status: resolved
+created: 2026-12-15
+---
+
 # Hades shows no frame through the DXVK fork on the Maleoon 910
 
 Hades' D3D11 build (`x64\Hades.exe`, Steam 1145360) through the fork

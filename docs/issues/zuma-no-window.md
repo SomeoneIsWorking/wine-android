@@ -1,3 +1,10 @@
+---
+id: "0010"
+title: 'Zuma''s Revenge runs on the tablet without a visible window'
+status: resolved
+created: 2026-12-16
+---
+
 # Zuma's Revenge runs on the tablet without a visible window
 
 Seen on 2026-12-16 on the MatePad (BKY-W09) after the `bass.dll` fix (`docs/issues/zuma-petite-smc.md`),

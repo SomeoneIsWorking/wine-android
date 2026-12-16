@@ -1,3 +1,10 @@
+---
+id: "0015"
+title: 'Zuma''s Revenge says 3-D acceleration and Hi-Res are not supported on the tablet'
+status: investigating
+created: 2026-12-16
+---
+
 # Zuma's Revenge says 3-D acceleration and Hi-Res are not supported on the tablet
 
 Reported by the user on 2026-12-16, on the MatePad (BKY-W09): the game says high resolution and

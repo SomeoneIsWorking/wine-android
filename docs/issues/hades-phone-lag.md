@@ -1,3 +1,10 @@
+---
+id: "0004"
+title: "Hades lags on the HONOR 600"
+status: open
+created: 2026-12-15
+---
+
 # Hades lags on the HONOR 600
 
 On 2026-12-16 (HONOR 600, through the coordinator), with the sound now working, the user said Hades

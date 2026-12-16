@@ -1,3 +1,10 @@
+---
+id: "0007"
+title: "DXVK's HUD draws nothing on the Maleoon 910"
+status: resolved
+created: 2026-12-16
+---
+
 # DXVK's HUD draws nothing on the Maleoon 910
 
 On 2026-12-15 `DXVK_HUD=fps` showed nothing on the tablet (BKY-W09) in Snakebird (D3D9) or Hades

@@ -1,3 +1,10 @@
+---
+id: "0016"
+title: 'DirectDraw and Direct3D 7 in the DXVK fork'
+status: planned
+created: 2026-12-16
+---
+
 # DirectDraw and Direct3D 7 in the DXVK fork
 
 Asked by the user on 2026-12-16 (relayed by the coordinator, tablet MatePad BKY-W09 in view): add

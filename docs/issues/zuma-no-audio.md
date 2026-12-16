@@ -1,3 +1,10 @@
+---
+id: "0017"
+title: 'Zuma''s Revenge plays no sound on the tablet'
+status: open
+created: 2026-12-16
+---
+
 # Zuma's Revenge plays no sound on the tablet
 
 Reported by the user on 2026-12-16, on the MatePad (BKY-W09): Zuma's Revenge has no audio. Hades

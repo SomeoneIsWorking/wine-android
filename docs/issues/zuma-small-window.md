@@ -1,3 +1,10 @@
+---
+id: "0012"
+title: 'Zuma''s Revenge shows small in a corner of the tablet''s screen'
+status: resolved
+created: 2026-12-16
+---
+
 # Zuma's Revenge shows small in a corner of the tablet's screen (fixed)
 
 Reported by the user on 2026-12-16, looking at the MatePad (BKY-W09): Zuma's Revenge shows, but

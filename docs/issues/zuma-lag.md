@@ -1,3 +1,10 @@
+---
+id: "0014"
+title: 'Zuma''s Revenge is laggy on the tablet'
+status: investigating
+created: 2026-12-16
+---
+
 # Zuma's Revenge is laggy on the tablet
 
 Reported by the user on 2026-12-16, looking at the MatePad (BKY-W09): Zuma's Revenge runs, but

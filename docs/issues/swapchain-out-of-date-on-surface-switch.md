@@ -1,3 +1,10 @@
+---
+id: "0002"
+title: "A swapchain made before its window's view has a surface goes out of date"
+status: open
+created: 2026-11-25
+---
+
 # A swapchain made before its window's view has a surface goes out of date
 
 Hades (1145360, `x64Vk`, The Forge on Vulkan) crashes on the MatePad on its first frames.
