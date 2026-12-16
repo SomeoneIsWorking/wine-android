@@ -19,7 +19,7 @@ Not traced yet: which check fails (caps, device creation or a texture format).
 
 On the tablet `HKCU\Software\SteamPopCap\ZumasRevenge\Test3D` holds `FailureReason` "Alpha blend
 Not Supported", written at 16:20 on 2026-12-16 by the first run and not rewritten by later ones.
-The Mac runner showed the same reason under wined3d (openSU issues 254 and 273). The fix is
+The Mac runner showed the same reason under wined3d (openSU issues 254 and 273). The failure itself is tracked in `wined3d-vk-test3d-alpha-blend.md`. The fix is
 planned as DirectDraw and Direct3D 7 in the DXVK fork (`docs/plans/dxvk-ddraw.md`).
 
 The user, 2026-12-16, same tablet and game: the ball animations do not play; balls do not roll and
