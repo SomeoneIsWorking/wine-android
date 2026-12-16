@@ -49,9 +49,31 @@ these counters do not show. AMD's IBS would show it but needs system-wide perf
 (`kernel.perf_event_paranoid` at 0 or below), which an agent cannot set.
 
 The aligned layout does remove the DRAM fills the rename took in the slow runs (2754 to about 50
-per frame): about one run in four on the PC runs at 170-750 fps with the application thread in
-`DxvkMemoryAllocator::allocateDeviceMemory` and `allocateMemory`, the allocation cache
-refilling from new device memory. That mode is a separate problem.
+per frame).
+
+## The slow mode on the PC (2026-12-16)
+
+About one PC run in four, and all eight in the counter run below, go at 170-750 fps instead of about 1100, with the
+application thread in `DxvkMemoryAllocator::allocateDeviceMemory`, `allocateMemory` and
+`QueryPerformanceCounter`. Cause: the RX 6700 XT has no resizable BAR, so DXVK's host-visible
+device-local memory is the 256 MiB BAR heap, and other processes on the desktop hold most of it
+(`vulkaninfo`: heap 2 budget 24 MiB of 256 MiB). `DxvkMemoryAllocator::allocateDeviceMemory`
+refuses a new chunk over that budget, so every `Map(WRITE_DISCARD)` falls through
+`createBufferResource`: the local allocation cache, which serves only the BAR memory types, cannot
+refill; `allocateChunkInPool` asks for a chunk twice and is refused twice; the draw finally gets
+system memory, suballocated under the allocator mutex and freed the same way, never cached.
+
+Counters over eight runs, one line per run, identical in each: 3,720,000 discards (2000 draws ×
+1860 frames), 0 cache hits, 0 cache refills, 7,440,007 refused chunk requests, 3 device memory
+frees, 3,721,997 uncached frees. Whether a run is fast or slow depends on how much of the BAR heap
+other processes hold when the bench starts, so PC numbers only compare when that budget is the
+same.
+
+The tablet cannot take this path: DXVK enforces the budget only on discrete GPUs whose heaps are
+not all device-local, and the Maleoon 910 is integrated with one heap. Its CS-thread bound is the
+fast mode's rename cost above. The fix belongs upstream (cache the system-memory fallback, or stop
+asking for chunks after the budget refusal); the fork does not carry it because Android devices
+do not reach it.
 
 ## Next
 
@@ -59,4 +81,3 @@ refilling from new device memory. That mode is a separate problem.
   until the next boot), take IBS op samples of `dxvk-cs` to see what the rename waits on.
 - Profile the tablet with simpleperf on the debuggable app, since FEX and ARM64EC may change the
   split; blocked by the tablet's cover popup as of 2026-12-16.
-- Trace the slow mode: why the allocation cache keeps taking new device memory in some runs.
