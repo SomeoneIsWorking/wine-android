@@ -80,3 +80,27 @@ audio work runs on the main thread. The earlier "House" readings were the menu's
 the House, not gameplay: the phone's Hades has no save. A same-scene comparison waits for the
 benchmark set (`docs/plans/benchmarks.md`). `adb shell input tap` is too short for the game, which
 reads the mouse button per frame; a held touch (`input swipe x y x y 150`) opens Play.
+
+Measured on 2026-12-16 at the menu, with the fork on upstream master and sound playing:
+
+- Pacing (SurfaceFlinger timestats, all layers, one window): 2014 frames; present-to-present 1691
+  at 16 ms, 147 at 8 ms, 119 at 33 ms, 14 missed, and about 30 frames between 150 ms and 1 s. The
+  long tail is the stutter; the average frame rate hides it.
+- Memory: MemAvailable 88 MB and about 5 GB of zram swap in use while Hades runs, 3.2 GB free after
+  it stops.
+- CPU (simpleperf, 8 s, `scratch/hades/perf-menu-1120`): Hades' own threads 77% of samples (main
+  thread 28%, one worker 21%, six workers about 3% each), `dxvk-cs` 17% (half of it in the Adreno
+  driver), `dxvk-queue` 4%, `dxvk-submit` 2%. 63% of all samples fall in code simpleperf cannot
+  name (FEX's JIT output and PE code), and call graphs are empty because frame-pointer unwinding
+  does not get through it. `syscall` in libc is 13%, half of it on the main thread.
+- The D3D11 bench on the phone (`scratch/d3d11-bench/phone-master-*`): p50 5.05 ms, p99 6.68 ms,
+  worst 9.1 ms, 196 fps, `dxvk-cs` 98% of a core. DXVK's D3D11 path on the Adreno driver is fast
+  and steady, so it is not what makes Hades stutter.
+
+The biggest cost is still memory: Hades' 1.63 GB of anonymous memory (2026-12-15 split: 267 MB
+resident, 1.37 GB swapped) against the phone's free memory. FEX's JIT code is at most 128 MB
+(`SharedCodeBufferManager.cpp`, `MAX_CODE_SIZE`) and GPU memory is counted apart (176 MB of
+`kgsl`), so most of it is the game's own heap and Wine's mappings. Telling those apart needs
+`smaps` with Wine's view of the process (its `VirtualQuery` regions) from a Hades run, which waits
+for the user.
+
