@@ -21,7 +21,7 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | Sound | verified: the Wine fork's AAudio driver (`wineaaudio.drv`) plays Hades' sound on the HONOR 600; the user heard it play correctly on 2026-12-16 (`docs/issues/hades-phone-no-sound.md`) |
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
 | TLS (Schannel through GnuTLS) | verified on the MatePad: fumarole's steamclient connects to a Steam CM over TLS and signs in; root certificates come from `/etc/security/cacerts` |
-| Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet; on 2026-12-16 with fumarole 44bbffc Snakebird still signs in (21 interfaces served, its stats read) and shows its menu; Zuma's Revenge's Petite-packed `bass.dll` loads under default FEX settings since the FEX fork keeps DF in the context and wow64 stores `VirtualProtect`'s old protection from the PE side (`docs/issues/zuma-petite-smc.md`), and the game then signs in through `SteamClient008` and reads its stats, but shows no window yet: wined3d's Vulkan renderer drops windowed DirectDraw's front-buffer updates (`docs/issues/zuma-no-window.md`) |
+| Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet; on 2026-12-16 with fumarole 44bbffc Snakebird still signs in (21 interfaces served, its stats read) and shows its menu; Zuma's Revenge's Petite-packed `bass.dll` loads under default FEX settings since the FEX fork keeps DF in the context and wow64 stores `VirtualProtect`'s old protection from the PE side (`docs/issues/zuma-petite-smc.md`), and the game then signs in through `SteamClient008` and reads its stats, but showed no window: wined3d's Vulkan renderer dropped windowed DirectDraw's front-buffer updates. The fork shows them since 2026-12-16, on Fedora so far (`tests/ddraw-front`); the tablet run with Zuma is pending, and colour fills on that renderer are lost on Fedora (`docs/issues/zuma-no-window.md`, `docs/issues/wined3d-vk-lost-fill.md`) |
 | Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; on the PC under Wine with RADV about 1100 fps, `dxvk-cs` again at 97-99%; not yet run on the phone (`docs/plans/benchmarks.md`) |
 | Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
 
@@ -67,6 +67,11 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 - `wineandroid: Replay the client's buffer-queue settings on a new parent window.` A view's surface
   that replaced the offscreen reader during a swap chain's creation kept its default buffer count,
   and the loader reported the surface lost.
+- `wined3d: Show the front buffer through the Vulkan swap chain.` The Vulkan texture code has no
+  drawable location, so windowed DirectDraw's blits to the primary were dropped. The front buffer is
+  a texture that a blit to it presents and a present copies the back buffer into.
+- `wineandroid: Cache as many buffers as a BufferQueue has slots.` Four entries against a swap chain
+  that dequeues seven buffers repeated ids within one generation.
 
 The FEX fork (`SomeoneIsWorking/FEX`, branch `android`, on FEX-2611.1) adds:
 

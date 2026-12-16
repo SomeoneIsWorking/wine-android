@@ -1,6 +1,6 @@
 """Builds Wine for Android and the host app, installs them on a device and starts games there.
 
-Build steps (`build all` runs them in order):
+Build steps (`build all` runs them in order, all but host-d3d):
   wine-tools   native Wine build tools                        -> build/wine-tools
   wine         Wine for aarch64-linux-android                 -> build/wine-android/install
   fex          FEX's libarm64ecfex.dll and libwow64fex.dll     -> build/fex-*/install
@@ -8,6 +8,8 @@ Build steps (`build all` runs them in order):
   bench        the benchmark programs (bench/)                 -> build/bench
   stage        the tree WineActivity runs from                 -> build/stage
   apk          the host app (WineActivity, debuggable)         -> build/host-apk/winehost.apk
+  host-d3d     the fork's x86 ddraw, d3d9, wined3d, their tests and tests/ddraw-front for this
+               machine's Wine                                  -> build/wine-host-d3d
 
 Device commands (adb; --serial picks the device):
   install                 installs the apk and pushes what changed in the stage
@@ -20,6 +22,13 @@ Device commands (adb; --serial picks the device):
                           -> scratch/BENCH/LABEL-<time>/
   bench-host BENCH LABEL  the same under this machine's Wine with the fork's x64 DLLs, hidden
 
+Host commands:
+  d3d-host LABEL [--renderer R]
+                          tests/ddraw-front with a screenshot, then Wine's ddraw and d3d9 tests,
+                          under this machine's Wine with the host-d3d modules, in a virtual
+                          desktop window -> scratch/d3d-host/LABEL-<time>/
+  check NAME              builds and runs a host check of fork code (checks.py)
+
 Toolchains: WINE_ANDROID_NDK, ANDROID_HOME, WINE_ANDROID_LLVM_MINGW, WINE_ANDROID_DEPS (FreeType
 and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, WINE_ANDROID_JOBS.
 """
@@ -29,7 +38,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import bench, device, dxvk, fex, games, host_apk, stage, wine
+from . import bench, checks, device, dxvk, fex, games, host_apk, host_d3d, stage, wine
 from .config import Toolchains
 
 BUILD_STEPS = {
@@ -41,6 +50,7 @@ BUILD_STEPS = {
     "stage": stage.build,
     "apk": host_apk.build,
 }
+HOST_BUILD_STEPS = {"host-d3d": host_d3d.build}
 
 
 def main() -> None:
@@ -52,7 +62,7 @@ def main() -> None:
     parser.add_argument("--serial", help="adb serial of the device")
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("build", help="run build steps")
-    build.add_argument("steps", nargs="+", choices=[*BUILD_STEPS, "all"])
+    build.add_argument("steps", nargs="+", choices=[*BUILD_STEPS, *HOST_BUILD_STEPS, "all"])
     commands.add_parser("install", help="install the apk and push the stage")
     commands.add_parser("fumarole", help="stage fumarole and the account")
     put = commands.add_parser("put", help="copy a host directory into the prefix")
@@ -72,13 +82,19 @@ def main() -> None:
     host_bench = commands.add_parser("bench-host", help="run a bench under this machine's Wine")
     host_bench.add_argument("bench", choices=bench.PROGRAMS)
     host_bench.add_argument("label")
+    d3d_host = commands.add_parser("d3d-host", help="run the d3d tests under this machine's Wine")
+    d3d_host.add_argument("label")
+    d3d_host.add_argument("--renderer", default="vulkan", choices=("vulkan", "gl"))
+    host_check = commands.add_parser("check", help="build and run a host check of fork code")
+    host_check.add_argument("name", choices=checks.CHECKS)
     args = parser.parse_args()
 
     tc = Toolchains.from_env()
     target = device.Device(args.serial)
     if args.command == "build":
         tc.require()
-        steps = BUILD_STEPS.values() if "all" in args.steps else [BUILD_STEPS[s] for s in args.steps]
+        named = BUILD_STEPS | HOST_BUILD_STEPS
+        steps = BUILD_STEPS.values() if "all" in args.steps else [named[s] for s in args.steps]
         for step in steps:
             step(tc)
     elif args.command == "install":
@@ -95,6 +111,10 @@ def main() -> None:
         bench.measure(target, args.bench, args.renderer, args.label)
     elif args.command == "bench-host":
         bench.measure_host(args.bench, args.label)
+    elif args.command == "check":
+        checks.check(args.name)
+    elif args.command == "d3d-host":
+        host_d3d.test(args.label, args.renderer)
 
 
 if __name__ == "__main__":

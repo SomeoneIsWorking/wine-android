@@ -28,22 +28,42 @@ dataspace, transform, scaling mode) and `set_native_window_parent` applies them 
 In the run after it (`scratch/zumas-revenge/queuefix-171247`) every swap chain was created, but the
 surface arrived after the first creation finished, so that run did not repeat the race.
 
-Also seen there: the loader dequeues 7 buffers while `NB_CACHED_BUFFERS` is 4, so buffer ids repeat
-within one generation and the client cannot find the evicted ones when it cancels them.
+Also seen there: the loader dequeues 7 buffers while `NB_CACHED_BUFFERS` was 4, so buffer ids
+repeated within one generation and the client could not find the evicted ones when it cancelled
+them. Fixed in the fork (`wineandroid: Cache as many buffers as a BufferQueue has slots.`): the
+cache in `dlls/wineandroid.drv/buffer_cache.h` has a BufferQueue's 64 slots. `check buffer-cache`
+gives 7 distinct ids with no eviction (the old size-4 cache fails it with 10 failures).
 
-## Second cause: wined3d's Vulkan renderer never shows the front buffer (open)
+## Second cause: wined3d's Vulkan renderer never shows the front buffer (fixed, tablet run pending)
 
 In `queuefix-171247` the game creates its swap chain, switches the display to 800x600 and draws,
 but the window stays invisible. The command-stream thread logs `wined3d_texture_vk_prepare_location
 Unhandled location WINED3D_LOCATION_DRAWABLE` 1515 times in 100 s. Windowed ddraw `Blt`s to the
 primary surface go to the swap chain's front buffer (`dlls/ddraw/surface.c:ddraw_surface_update_frontbuffer`
-with swap interval 0); the front buffer's draw binding is `WINED3D_LOCATION_DRAWABLE`
-(`dlls/wined3d/resource.c:wined3d_resource_update_draw_binding`), and `swapchain_vk_ops` uses the
+with swap interval 0); the front buffer's draw binding was `WINED3D_LOCATION_DRAWABLE`
+(`dlls/wined3d/resource.c:wined3d_resource_update_draw_binding`), and `swapchain_vk_ops` used the
 GL `swapchain_frontbuffer_updated`, which loads that location. The Vulkan texture code has no
-drawable location, so front-buffer updates are dropped. Upstream Wine has the same code.
+drawable location, so front-buffer updates were dropped. Upstream Wine has the same code.
 
-Proper fix (not done): front-buffer presentation for the Vulkan swap chain in the Wine fork. The
-front buffer binds to `WINED3D_LOCATION_TEXTURE_RGB` under Vulkan, and a
-`swapchain_vk_frontbuffer_updated` blits it to an acquired swap-chain image and presents it
-(`wined3d_swapchain_vk_blit` taking its source texture instead of `back_buffers[0]`), with the
-front buffer's contents after a normal present kept defined for later reads of the primary.
+Fix in the fork (`wined3d: Show the front buffer through the Vulkan swap chain.`): under Vulkan the
+front buffer is a single-sampled `TEXTURE_RGB` texture (`offscreen_front_buffer` in the swap chain
+ops). After a blit to it, `swapchain_vk_frontbuffer_updated` presents the window's part of it,
+which is in screen coordinates as a drawable's was, through `wined3d_swapchain_vk_blit`, which now
+takes its source texture. `swapchain_vk_present` copies the back buffer into it where it was shown,
+so the primary and `GetFrontBufferData()` read what is on screen.
+
+Shown on Fedora with `d3d-host after-vk` (`tests/ddraw-front`, i386, `renderer=vulkan`, RADV):
+the lock-written half of the image is blue in the window. Under the host's upstream wined3d the
+same program leaves the window black although the primary reads back blue. Wine's tests, five runs of
+d3d9 `visual` per build: `test_multisample_get_front_buffer_data` fails 2 checks in every run
+before and none after, and total failures are 829-851 after against 831-853 before. `fp_special_test`
+fails 3-6 checks per run after against 2-4 before, reading another draw's colour in both builds
+(`wined3d-vk-lost-fill.md`). d3d9 `device` fails the same 547 checks before and after. ddraw1/2/4/7 stop at
+the same check in both builds with the same failures (`Failed to create IDirectDraw instance, hr 0x80070005`).
+The tablet run with Zuma waits for the tablet.
+
+## Third, possible: colour fills lost on the Vulkan renderer (open)
+
+On Fedora a DirectDraw colour fill of an off-screen surface under wined3d's Vulkan renderer leaves
+it black (`wined3d-vk-lost-fill.md`). If the Maleoon shows the same, Zuma's fills will be missing
+once its window shows.

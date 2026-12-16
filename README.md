@@ -11,7 +11,8 @@ Built with AI assistance (Claude and other LLMs).
 ## Layout
 
 - `third_party/wine`: our Wine fork (`SomeoneIsWorking/wine`, branch `android`): 11.22 with the Android fixes in `docs/project-state.md`.
-- `third_party/fex`: upstream FEX-Emu, pinned by tag.
+- `third_party/fex`: our FEX fork (`SomeoneIsWorking/FEX`, branch `android`), FEX-2611.1 with the fixes in
+  `docs/project-state.md`.
 - `third_party/dxvk`: our fork of current DXVK (`SomeoneIsWorking/dxvk`, branch `android`, zlib),
   which translates the Vulkan features phone drivers lack (`docs/plans/dxvk-feature-fallbacks.md`).
 - `tools/wine_android`: builds Wine, FEX's DLLs, the DXVK fork's PE DLLs and the
@@ -24,6 +25,10 @@ Built with AI assistance (Claude and other LLMs).
   whose own loader stub must run under FEX.
 - `tests/rwx-protect`: an x86 program that checks `VirtualProtect` and a backward `rep stosb` in
   code that writes its own page, the two FEX and wow64 paths Petite's unpacker needs.
+- `tests/ddraw-front`: a windowed DirectDraw program that blits an image to the primary surface,
+  its left half colour-filled and its right half written through a lock, and reads both back;
+  `d3d-host` runs it with a screenshot under this machine's Wine, with the fork's wined3d.
+- `tests/buffer-cache`: a host check of `wineandroid.drv`'s buffer cache (`check buffer-cache`).
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.
 - `tests/vk-interface`: a plain Vulkan program that checks stage interfaces and `gl_DrawID` on a
