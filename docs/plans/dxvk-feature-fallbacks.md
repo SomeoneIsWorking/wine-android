@@ -209,7 +209,11 @@ output of the same name (`d3d11_draw`'s sprite test, Hades' vertex layout and sh
 HUD or cursor (`VUID-vkCmdDraw-None-08114`), those views are described in the layout their images
 stay in, and the unbound buffer takes transform feedback usage only with the extension; a Hades run
 on the tablet under the validation layer leaves only the `VK_FORMAT_A8_UNORM` format query and
-`vkQueueSubmit2-semaphore-03868`.
+`vkQueueSubmit2-semaphore-03868`. Both are addressed since: without swapchain present fences the
+presenter takes each present semaphore by swap image, which is free again once that image is
+re-acquired, and formats that need `maintenance5` report no features without it, so DXGI maps
+`A8_UNORM` to `R8_UNORM` without querying it. The PC bench under Wine with the validation layer
+and `swapchainMaintenance1` hidden logs no message; the tablet check waits for its screen.
 
 The tablet refuses the device until every step is in, so a step in 3 or 4 cannot draw there on
 its own: each is first proven drawing on a desktop driver (RADV here) with the feature it replaces
