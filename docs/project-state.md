@@ -22,7 +22,7 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
 | TLS (Schannel through GnuTLS) | verified on the MatePad: fumarole's steamclient connects to a Steam CM over TLS and signs in; root certificates come from `/etc/security/cacerts` |
 | Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet |
-| Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; not yet run on the phone or the PC (`docs/plans/benchmarks.md`) |
+| Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; on the PC under Wine with RADV about 1100 fps, `dxvk-cs` again at 97-99%; not yet run on the phone (`docs/plans/benchmarks.md`) |
 | Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
 
 ## Wine changes (`SomeoneIsWorking/wine`, branch `android`)
@@ -106,7 +106,9 @@ DXVK's DLLs are copied beside the game and load `n,b`; `wined3d` loads them `b`,
 `bench BENCH RENDERER LABEL` (`tools/wine_android/bench.py`) wakes the device, runs a benchmark
 program from `bench/` (staged in `C:\bench`), samples each of its threads' CPU time from `/proc`
 over its measured frames and saves its frame-time result, `cpu.txt` and SurfaceFlinger's timestats
-under `scratch/<bench>/`, then stops the app and puts the device to sleep.
+under `scratch/<bench>/`, then stops the app and puts the device to sleep. `bench-host BENCH LABEL`
+runs the same bench under this machine's Wine with the fork's x64 DLLs in a hidden window
+(prefix in `build/bench-host`).
 
 Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.

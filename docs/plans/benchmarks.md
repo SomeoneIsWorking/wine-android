@@ -42,4 +42,12 @@ On the tablet (Maleoon 910, the fork, 2026-12-16): p50 9.8 ms, p95 13.7 ms, p99 
 17.4 ms, 99.5 fps; `dxvk-cs` 99% of a core, the bench's own thread 36%, `dxvk-queue` 30%,
 `dxvk-submit` 9% over a 17.5 s window. The scene is CPU-bound on DXVK's CS thread there.
 
-Not yet run on the phone or the PC; D3D9 and D3D12 benches and the downloaded set are not started.
+On the PC (`bench-host`: Fedora's Wine 11.23 with the fork's x64 DLLs, RADV, the bench's
+`--hidden` window), 2026-12-16 with the machine at load average 24 from other work: runs fall in
+two groups. The fast one (3 of 5 warm runs) is p50 0.8-0.9 ms, p99 1.3-2.2 ms, about 1100 fps,
+with `dxvk-cs` at 97-99% of a core, the bench's thread 70%, `dxvk-descriptor` 31%, `dxvk-submit`
+21%; the slow one is about 250 fps with `dxvk-cs` at 40%, so it waits on something outside the
+bench. On both machines DXVK's CS thread is the bound.
+
+Not yet run on the phone: it does not appear in adb's mDNS list. D3D9 and D3D12 benches and the
+downloaded set are not started.

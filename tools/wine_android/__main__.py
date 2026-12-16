@@ -18,6 +18,7 @@ Device commands (adb; --serial picks the device):
   bench BENCH RENDERER LABEL
                           runs a bench, with CPU per thread and SurfaceFlinger timestats
                           -> scratch/BENCH/LABEL-<time>/
+  bench-host BENCH LABEL  the same under this machine's Wine with the fork's x64 DLLs, hidden
 
 Toolchains: WINE_ANDROID_NDK, ANDROID_HOME, WINE_ANDROID_LLVM_MINGW, WINE_ANDROID_DEPS (FreeType
 and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, WINE_ANDROID_JOBS.
@@ -68,6 +69,9 @@ def main() -> None:
     measure.add_argument("bench", choices=bench.PROGRAMS)
     measure.add_argument("renderer", choices=games.RENDERERS)
     measure.add_argument("label")
+    host_bench = commands.add_parser("bench-host", help="run a bench under this machine's Wine")
+    host_bench.add_argument("bench", choices=bench.PROGRAMS)
+    host_bench.add_argument("label")
     args = parser.parse_args()
 
     tc = Toolchains.from_env()
@@ -89,6 +93,8 @@ def main() -> None:
         games.collect(target, args.game, args.label)
     elif args.command == "bench":
         bench.measure(target, args.bench, args.renderer, args.label)
+    elif args.command == "bench-host":
+        bench.measure_host(args.bench, args.label)
 
 
 if __name__ == "__main__":

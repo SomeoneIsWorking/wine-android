@@ -2,7 +2,7 @@
 // sprites a frame, each with its own constant buffer update, texture and blend switches, one
 // texture upload a frame, and a filter pass from an offscreen target into the back buffer.
 // Writes frame-time percentiles to the result file (first argument, default C:\logs\d3d11_bench.txt),
-// and creates <result>.measuring when the measured frames start.
+// and creates <result>.measuring when the measured frames start. --hidden keeps the window unmapped.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -272,7 +272,7 @@ private:
 
 class Window {
 public:
-    Window()
+    explicit Window(bool visible)
     {
         WNDCLASSA windowClass = {};
         windowClass.lpfnWndProc = DefWindowProcA;
@@ -281,7 +281,7 @@ public:
         RegisterClassA(&windowClass);
         RECT rect = {0, 0, LONG(Width), LONG(Height)};
         AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
-        m_window = CreateWindowA("d3d11_bench", "d3d11_bench", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0,
+        m_window = CreateWindowA("d3d11_bench", "d3d11_bench", WS_OVERLAPPEDWINDOW | (visible ? WS_VISIBLE : 0), 0, 0,
                                  rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
                                  windowClass.hInstance, nullptr);
     }
@@ -315,8 +315,16 @@ private:
 
 int main(int argc, char **argv)
 {
-    const char *resultPath = argc > 1 ? argv[1] : "C:\\logs\\d3d11_bench.txt";
-    bench::Window window;
+    const char *resultPath = "C:\\logs\\d3d11_bench.txt";
+    bool visible = true;
+    for (int i = 1; i < argc; i++) {
+        if (std::strcmp(argv[i], "--hidden") == 0) {
+            visible = false;
+        } else {
+            resultPath = argv[i];
+        }
+    }
+    bench::Window window(visible);
     bench::Scene scene;
     if (!window.handle() || !scene.create(window.handle())) {
         return 1;
