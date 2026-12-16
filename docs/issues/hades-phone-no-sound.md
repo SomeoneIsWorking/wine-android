@@ -34,4 +34,7 @@ burst, whichever is longer (2883 frames here), and the game's buffer is at least
 Checked on the HONOR 600 on 2026-12-16 (`scratch/hades/listen2`): under `WINEDEBUG=+aaudio` the
 driver logs `opened 48000 Hz, 2 channels, format 2, 2883 frames per burst` and
 `device buffer 2883 frames`; `dumpsys media.audio_flinger` shows the game's track active with its
-server position at about 18 s of audio 50 s after launch. Still open: the user hearing it.
+server position at about 18 s of audio 50 s after launch.
+
+Confirmed by ear on 2026-12-16 (HONOR 600, through the coordinator): the user heard Hades' sound
+play correctly at its main menu, with the fork on upstream master (wine-android `ae85c7a`).

@@ -1,5 +1,8 @@
 # Hades lags on the HONOR 600
 
+On 2026-12-16 (HONOR 600, through the coordinator), with the sound now working, the user said Hades
+still performs very badly on the phone.
+
 On 2026-12-15 the user reported Hades on the HONOR 600 (VKJ-NX9, Snapdragon SM7750, 8 GB,
 Android 17) running very laggy; earlier the same day the whole phone looked hung during a run.
 
