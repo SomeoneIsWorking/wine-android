@@ -16,10 +16,19 @@ The player, 2026-12-15 (Fedora): the aim is the latest DXVK playing Windows game
 (BKY-W09, Maleoon 910), end to end through Wine, not only the device qualifying.
 
 The player, the same day: no separate bridge layer. What the tablet's driver lacks is handled inside
-the latest DXVK (the fork, on upstream's newest release, v3.2.1 now), not by MaliBridge's Vulkan
+the latest DXVK (the fork, rebased on upstream), not by MaliBridge's Vulkan
 layer beside it. Once the fork runs games on the tablet, MaliBridge's layer, Wine's
 `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route are removed, leaving one DXVK. Done on
 2026-12-16: the fork is the only DXVK in the stage (`dxvk` in `tools/wine_android/games.py`).
+
+On 2026-12-16 the fork's `android` branch moved from v3.2.1, upstream's newest release, to
+upstream master `882df465` (v3.2.1 and 9 commits: the memory budget and residency changes, and
+the fix for the HUD on the composition path). Every fork commit applied unchanged. The pre-rebase
+head stays reachable as the fork's tag `android-on-v3.2.1`, which the older pins in this
+repository need. On master: `d3d11_draw` passes on RADV with and without the Maleoon-like mask
+under the validation layer and on the tablet (235 checks, the viewport index skipped);
+`tests/vk-interface` passes on both; the PC bench under the mask runs 964 and 997 fps with
+`dxvk-cs` at 96%, the fast mode in `docs/plans/benchmarks.md`. The tablet bench needs the screen.
 
 ## What current drivers lack
 

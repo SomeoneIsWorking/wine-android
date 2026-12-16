@@ -19,4 +19,11 @@ On the PC the bench under Wine with `DXVK_HUD=full`, the Maleoon-like mask
 (`dxvk.bufferOffsetAlignment = 256`, descriptor heap, descriptor buffer and BC hidden) and the
 validation layer logs no message (2026-12-16).
 
+Likely cause, from reading the code: in v3.2.1 `DxvkSwapchainBlitter::createHudImage` left the
+HUD image's sampled view commented out, so on the composition path (`needsComposition`: a UNORM
+swap image in the sRGB colour space) the HUD is drawn into its image and never composited.
+Upstream master `882df465` creates the view; the fork carries it since its rebase on master
+(2026-12-16). Not proven on the tablet: that the Maleoon's swap chain takes the composition path
+and that the HUD now shows need the screen.
+
 Next: a tablet screenshot of Hades or the bench with `DXVK_HUD=fps` on HEAD.
