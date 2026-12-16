@@ -253,6 +253,9 @@ It clears a render target and reads one pixel back, and DXVK logs why a device i
 known scenes and checks pixels; the scenes are listed at the top of the file. Its shaders are DXBC compiled from `d3d11_draw.hlsl` and
 `d3d11_compute.hlsl` by `gen_shaders.py` (vkd3d-compiler from the `mingw64-vkd3d` package, run
 through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working directory.
+`tests/vk-interface/vk_interface.cpp` draws with plain Vulkan and no DXVK (built with
+`-lvulkan`, for Android with `-static-libstdc++`); its GLSL stages go through the same
+`gen_shaders.py`, which writes each stage named and stripped of debug names.
 
 ## Proof
 

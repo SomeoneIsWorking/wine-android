@@ -51,7 +51,8 @@ Ruled out on the tablet:
 
 The validation layer still names built-in shaders that write storage images without a format,
 which the Maleoon does not offer, and the fork still binds raw and structured views at offsets
-below the device's 256-byte texel buffer alignment. DXVK's HUD draws nothing on the device.
+below the device's 256-byte texel buffer alignment. DXVK's HUD draws nothing on the device
+(`docs/issues/dxvk-hud-blank.md`).
 
 ## HONOR 600 (VKJ-NX9, Adreno 722)
 

@@ -22,3 +22,5 @@ Built with AI assistance (Claude and other LLMs).
 - `tests/probe`: an x86 console program that proves translated code ran.
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.
+- `tests/vk-interface`: a plain Vulkan program that checks stage interfaces and `gl_DrawID` on a
+  device's driver, as DXVK's built-in GLSL shaders use them.
