@@ -4,8 +4,7 @@ Build steps (`build all` runs them in order):
   wine-tools   native Wine build tools                        -> build/wine-tools
   wine         Wine for aarch64-linux-android                 -> build/wine-android/install
   fex          FEX's libarm64ecfex.dll and libwow64fex.dll     -> build/fex-*/install
-  malibridge   MaliBridge's Vulkan layer                       -> build/malibridge
-  dxvk         the DXVK fork as Wine PE DLLs, x86 and x64      -> build/dxvk-pe/install
+  dxvk         the DXVK fork as Wine PE DLLs                    -> build/dxvk-pe/install
   bench        the benchmark programs (bench/)                 -> build/bench
   stage        the tree WineActivity runs from                 -> build/stage
   apk          the host app (WineActivity, debuggable)         -> build/host-apk/winehost.apk
@@ -21,8 +20,7 @@ Device commands (adb; --serial picks the device):
                           -> scratch/BENCH/LABEL-<time>/
 
 Toolchains: WINE_ANDROID_NDK, ANDROID_HOME, WINE_ANDROID_LLVM_MINGW, WINE_ANDROID_DEPS (FreeType
-and GnuTLS for Android, README), WINE_ANDROID_VULKAN_HEADERS, WINE_ANDROID_FUMAROLE_WINDOWS,
-WINE_ANDROID_JOBS.
+and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, WINE_ANDROID_JOBS.
 """
 
 from __future__ import annotations
@@ -30,14 +28,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import bench, device, dxvk, fex, games, host_apk, malibridge, stage, wine
+from . import bench, device, dxvk, fex, games, host_apk, stage, wine
 from .config import Toolchains
 
 BUILD_STEPS = {
     "wine-tools": wine.build_tools,
     "wine": wine.build_android,
     "fex": fex.build,
-    "malibridge": malibridge.build,
     "dxvk": dxvk.build,
     "bench": bench.build,
     "stage": stage.build,

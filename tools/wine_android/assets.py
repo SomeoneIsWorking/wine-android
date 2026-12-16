@@ -41,12 +41,6 @@ class Download:
         return unpacked
 
 
-DXVK_1_10_3 = Download(
-    "dxvk-1.10.3",
-    "https://github.com/doitsujin/dxvk/releases/download/v1.10.3/dxvk-1.10.3.tar.gz",
-    "8d1a3c912761b450c879f98478ae64f6f6639e40ce6848170a0f6b8596fd53c6",
-)
-
 # The version and architecture Wine's appwiz.cpl asks for, as a shared install.
 WINE_MONO = Download(
     "wine-mono-11.3.0",

@@ -10,7 +10,6 @@ REPO = Path(__file__).resolve().parents[2]
 BUILD = REPO / "build"
 WINE_SRC = REPO / "third_party" / "wine"
 FEX_SRC = REPO / "third_party" / "fex"
-MALIBRIDGE_SRC = REPO / "third_party" / "malibridge"
 DXVK_SRC = REPO / "third_party" / "dxvk"
 HOST_DIR = REPO / "tests" / "host"
 
@@ -29,7 +28,6 @@ class Toolchains:
     android_sdk: Path
     llvm_mingw: Path
     deps: Path
-    vulkan_headers: Path
     fumarole_windows: Path
     fumarole_config: Path
     jobs: int
@@ -43,9 +41,6 @@ class Toolchains:
             android_sdk=sdk,
             llvm_mingw=_path("WINE_ANDROID_LLVM_MINGW", home / "dev/llvm-mingw-20261117"),
             deps=_path("WINE_ANDROID_DEPS", home / "dev/android-deps/arm64-android-dynamic"),
-            vulkan_headers=_path(
-                "WINE_ANDROID_VULKAN_HEADERS", home / "dev/Vulkan-Headers-1.4.341"
-            ),
             fumarole_windows=_path(
                 "WINE_ANDROID_FUMAROLE_WINDOWS", home / "repo/fumarole/build/agent/src/windows"
             ),

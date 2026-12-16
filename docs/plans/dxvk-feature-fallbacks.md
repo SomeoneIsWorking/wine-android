@@ -18,12 +18,14 @@ The player, 2026-12-15 (Fedora): the aim is the latest DXVK playing Windows game
 The player, the same day: no separate bridge layer. What the tablet's driver lacks is handled inside
 the latest DXVK (the fork, on upstream's newest release, v3.2.1 now), not by MaliBridge's Vulkan
 layer beside it. Once the fork runs games on the tablet, MaliBridge's layer, Wine's
-`WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route are removed, leaving one DXVK.
+`WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route are removed, leaving one DXVK. Done on
+2026-12-16: the fork is the only DXVK in the stage (`dxvk` in `tools/wine_android/games.py`).
 
 ## What current drivers lack
 
 DXVK 3.1's required core features and extensions against the Mali driver profiles players'
-logs produced (`third_party/malibridge/host/profiles`) and `tests/vkcaps` on the MatePad:
+logs produced (MaliBridge's `host/profiles`, `SomeoneIsWorking/MaliBridge`) and `tests/vkcaps` on
+the MatePad:
 
 | Driver | Vulkan | Missing |
 |---|---|---|
@@ -50,9 +52,6 @@ drivers but leave every game on four-year-old DXVK.
 5. `multiViewport`: one viewport; a draw with more uses the first, logged once.
 6. `depthClamp`/`depth_clip_enable`, `robustness2` (null descriptors become dummy resources),
    `dualSrcBlend`: after the above, each with its own design.
-
-Drivers below Vulkan 1.3 (older Mali, the Maleoon) keep DXVK 1.10.3 with MaliBridge's layer until
-the fork's fallbacks reach them; that is the only place the layer stays.
 
 MaliBridge (GPL-3.0) is evidence for what drivers lack and which mappings work; no code from it
 enters the fork.
@@ -193,8 +192,8 @@ on a device without the feature. Left for this step:
   The fork enables both features where a device has them (the Adreno 722 does); a fallback for
   devices without them is still to do.
 - Hades (D3D11) through Wine with the fork: it draws its menu on the tablet since 2026-12-16
-  (`docs/issues/hades-black-on-dxvk-fork.md`); then the MaliBridge layer, the Wine
-  `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route go, leaving one DXVK.
+  (`docs/issues/hades-black-on-dxvk-fork.md`), and the MaliBridge layer, the Wine
+  `WINE_VULKAN_LAYER` hook and the DXVK 1.10.3 route are gone since.
 
 Done since: built-in shaders take the device's SPIR-V version (1.5 on Vulkan 1.2), demote and
 shared memory zeroing like game shaders (`getDeviceSpirvOptions`), and the presenter picks
@@ -211,8 +210,6 @@ HUD or cursor (`VUID-vkCmdDraw-None-08114`), those views are described in the la
 stay in, and the unbound buffer takes transform feedback usage only with the extension; a Hades run
 on the tablet under the validation layer leaves only the `VK_FORMAT_A8_UNORM` format query and
 `vkQueueSubmit2-semaphore-03868`.
-
-The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until then.
 
 The tablet refuses the device until every step is in, so a step in 3 or 4 cannot draw there on
 its own: each is first proven drawing on a desktop driver (RADV here) with the feature it replaces
@@ -237,6 +234,6 @@ through Wine); set `DXVK_LOG_PATH=none` or DXVK writes its logs into the working
 
 ## Proof
 
-A D3D11 game with BC textures draws the same frames as through MaliBridge's layer at a per-frame
+A D3D11 game with BC textures draws the same frames as DXVK on a desktop driver at a per-frame
 cost no higher (`perf-units`), on a Vulkan 1.3 Android device (the HONOR 600's Adreno vendor
 driver), then on each driver a fallback targets.

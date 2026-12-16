@@ -15,10 +15,8 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 | D3D10/11 through wined3d | blocked: no `multiViewport`, so wined3d caps the adapter at feature level 9_3 |
 | D3D9 draws through wined3d's Vulkan renderer | verified on the MatePad, 32- and 64-bit: a probe's fixed-function, textured, dynamic-buffer, render-target and shader draws read back the same pixels as desktop Wine; `tests/d3d9-reset` presents through a `Reset()`, with depth/stencil, 4x MSAA and a child window, 32- and 64-bit; Snakebird's menu draws at about 36 fps |
 | Display inside openSU's activity | missing |
-| DXVK on the Maleoon 910 | verified for D3D9: DXVK 1.10.3 (the driver is Vulkan 1.2; DXVK 2.x needs 1.3) draws Snakebird's menu, DXT textures included, at about 30 fps, through MaliBridge's layer, which decodes or transcodes BC textures and offers `VK_EXT_robustness2` (again on 2026-12-15 from the tool-built stack, signed in through fumarole). blocked for D3D11: with the layer, DXVK 1.10.3 refuses feature levels 10_0 to 11_1 (`Requested feature level not supported`) and Hades' D3D11 build stops on "No GPU Found"; D3D11 games need the fork |
 | Current DXVK (fork `SomeoneIsWorking/dxvk`) on the Maleoon 910 | partial: DXVK accepts the device; `tests/dxvk-native` clears and draws on the tablet with one failing check (buffer views below the 256-byte offset alignment); BC6H/BC7 are not decoded yet; built-in shaders still write storage images without a format, which the device does not offer (`docs/plans/dxvk-feature-fallbacks.md`) |
-| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, llvm-mingw) and installed beside 1.10.3 in `C:\dxvk`; a game picks one per launch (`tools/wine_android/games.py`). On 2026-12-15 Snakebird (D3D9, x86) draws its menu through the fork with no layer; Hades' D3D11 build draws its main menu through the fork on the tablet since 2026-12-16, after the fork stopped naming shader variables (the Maleoon's compiler linked a vertex input to the output of the same name, `docs/issues/hades-black-on-dxvk-fork.md`); DXVK's HUD draws nothing in either. On the HONOR 600 (Adreno 722, Android 17) Hades renders its loading screen into the back buffer and gets a Vulkan surface, and since the Wine fork answers the Android 17 loader's new window operations Hades shows and plays there (2026-12-15), without sound (`docs/issues/hades-phone-no-sound.md`) and at about 53 fps with the phone near its memory limit (`docs/issues/hades-phone-lag.md`) |
-| Host Vulkan layer (`win32u/vulkan_layer.c`) | verified: `WINE_VULKAN_LAYER` names a layer library that win32u chains between Wine and the host loader; `WineActivity` sets it to `libVkLayer_malibridge_compat.so` in `files/arm64-v8a/lib` when that is installed. win32u reads it from the process's Windows environment, so a launch script clears it for one game: Snakebird on the fork runs without the layer while explorer keeps it |
+| The fork's DXVK in Wine | partial: built as PE DLLs (x86, x64, ARM64EC, llvm-mingw) into `C:\dxvk`, the only DXVK since 2026-12-16 (MaliBridge's layer, Wine's `WINE_VULKAN_LAYER` hook and DXVK 1.10.3 are gone); a launch picks it or wined3d (`tools/wine_android/games.py`). On 2026-12-15 Snakebird (D3D9, x86) draws its menu through the fork with no layer; Hades' D3D11 build draws its main menu through the fork on the tablet since 2026-12-16, after the fork stopped naming shader variables (the Maleoon's compiler linked a vertex input to the output of the same name, `docs/issues/hades-black-on-dxvk-fork.md`); DXVK's HUD draws nothing in either. On the HONOR 600 (Adreno 722, Android 17) Hades renders its loading screen into the back buffer and gets a Vulkan surface, and since the Wine fork answers the Android 17 loader's new window operations Hades shows and plays there (2026-12-15), without sound (`docs/issues/hades-phone-no-sound.md`) and at about 53 fps with the phone near its memory limit (`docs/issues/hades-phone-lag.md`) |
 | Input | partial: a touch is the mouse and the arrow keys reach the game (Snakebird moves its snake); no pads |
 | Sound | partial: the Wine fork's AAudio driver (`wineaaudio.drv`) plays Hades' stream on the HONOR 600 (AudioFlinger's track active and advancing, 2026-12-16); not yet confirmed by ear (`docs/issues/hades-phone-no-sound.md`) |
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
@@ -51,8 +49,6 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
   buffers go to an `AImageReader` nobody shows until its view has a surface.
 - `wined3d: Accept RGBA-only surfaces and inherited composite alpha.` Android offers neither BGRA
   swapchains nor opaque composite alpha.
-- `win32u: Read WINE_VULKAN_LAYER from the process environment.` The activity names MaliBridge's
-  layer for every process; a game on the DXVK fork must see the driver's own features.
 - `wineandroid: Hide a window surface whose clip region is empty.` A window whose client surface
   covers it gets an empty clip region, which the driver took as no clip, so the opaque window surface
   hid the client view of a fullscreen game.
@@ -71,12 +67,11 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
 `uv run --frozen python -m tools.wine_android build all` builds everything from the pinned
 submodules (`--help` lists the steps and the toolchain variables): Wine's native tools, Wine for
 `aarch64-linux-android31` (NDK clang) with `--enable-archs=arm64ec,aarch64,i386` through
-llvm-mingw, FEX's two DLLs, MaliBridge's layer (NDK CMake, Khronos Vulkan-Headers v1.4.341 on the
-include path, since the fork does not carry them), the DXVK fork as PE DLLs, the stage, and the
+llvm-mingw, FEX's two DLLs, the DXVK fork as PE DLLs, the benchmark programs, the stage, and the
 host app. Wine's own Gradle package is skipped (`make -o`); the host app is built with the SDK's
 javac, d8, aapt2 and apksigner instead. The DXVK fork is built from a snapshot of its checked-out
-commit, never its working tree. DXVK 1.10.3 and Wine Mono 11.3.0 (arm64 shared install) are
-release downloads pinned by SHA-256 in `tools/wine_android/assets.py`.
+commit, never its working tree. Wine Mono 11.3.0 (arm64 shared install) is a
+release download pinned by SHA-256 in `tools/wine_android/assets.py`.
 
 FreeType comes from vcpkg with `triplets/arm64-android-dynamic.cmake`. GnuTLS is built from the
 signed GNU and GnuTLS release tarballs (gmp 6.3.0, libtasn1 4.21.0, nettle 3.10.2, GnuTLS 3.8.14;
@@ -96,17 +91,16 @@ The host app (`tests/host/AndroidManifest.xml`, package `io.github.someoneiswork
 is Wine's `WineActivity` in a debuggable package, which gives `run-as` an app context, where
 wineserver may bind its socket; the adb shell's context may not (Huawei's SELinux).
 `python -m tools.wine_android install` installs it and pushes the stage's changed files into its
-`files/` through `run-as`: `arm64-v8a` (Wine, FEX, FreeType, GnuTLS, MaliBridge's layer),
-`share` (Wine's data, Wine Mono) and the DXVK sets in `C:\dxvk\1.10.3` and `C:\dxvk\fork`.
+`files/` through `run-as`, and deletes there what the stage no longer has: `arm64-v8a` (Wine, FEX,
+FreeType, GnuTLS), `share` (Wine's data, Wine Mono), the DXVK fork in `C:\dxvk` and the benchmarks
+in `C:\bench`.
 `fumarole` stages fumarole's Windows binaries and the host's account in `C:\fumarole`; `put`
 copies a game folder into the prefix.
 
 `launch GAME RENDERER` (`tools/wine_android/games.py`) writes `C:\winestart.cmd` (CRLF), which
 the activity runs at start, and `--winedebug` writes `files/winedebug`. The renderer is chosen
-per launch: `wined3d`, `dxvk-1.10.3` (through MaliBridge's layer, which the activity names in
-`WINE_VULKAN_LAYER`) or `dxvk-fork` (the script clears `WINE_VULKAN_LAYER` for the game, so the
-fork sees the driver's own features). A DXVK set is copied beside the game and its DLLs load
-`n,b`; `wined3d` loads them `b`, so one path never breaks the other. DXVK logs go to
+per launch: `wined3d` or `dxvk` (the fork, which picks its fallbacks from the driver's features).
+DXVK's DLLs are copied beside the game and load `n,b`; `wined3d` loads them `b`, so one path never breaks the other. DXVK logs go to
 `C:\logs`; `collect` saves them with a screenshot under `scratch/`.
 
 `bench BENCH RENDERER LABEL` (`tools/wine_android/bench.py`) wakes the device, runs a benchmark

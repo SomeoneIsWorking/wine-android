@@ -1,7 +1,8 @@
 """Installs the host app and the stage on a device over adb.
 
 The stage goes into the app's files/ through run-as (adb's own context may not write there), as
-a tar stream of the files that changed since the last push to that device.
+a tar stream of the files that changed since the last push to that device; files the stage no
+longer has are deleted there.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import json
 import subprocess
 import tarfile
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import host_apk, stage
 from .config import BUILD, HOST_PACKAGE, Toolchains
@@ -59,6 +60,21 @@ class Device:
             input=data, check=True,
         )
 
+    def remove(self, paths: list[str]) -> None:
+        """Deletes files under the app's files/, then the folders that held only them."""
+        folders = {parent.as_posix() for path in paths for parent in PurePosixPath(path).parents}
+        folders.discard(".")
+        deepest_first = sorted(folders, key=lambda folder: folder.count("/"), reverse=True)
+        subprocess.run(
+            [*self.adb, "exec-in", "run-as", HOST_PACKAGE, "sh", "-c", "cd files && xargs -0 rm -f"],
+            input="\0".join(paths).encode(), check=True,
+        )
+        subprocess.run(
+            [*self.adb, "exec-in", "run-as", HOST_PACKAGE, "sh", "-c",
+             'cd files && while IFS= read -r d; do find "$d" -maxdepth 0 -type d -empty -delete; done'],
+            input="\n".join(deepest_first).encode() + b"\n", check=True,
+        )
+
     def extract(self, archive: bytes) -> None:
         subprocess.run(
             [*self.adb, "exec-in", "run-as", HOST_PACKAGE, "sh", "-c",
@@ -67,7 +83,9 @@ class Device:
         )
 
 
-def _changed(record: Path) -> tuple[list[Path], dict[str, list[int]]]:
+def _changed(record: Path) -> tuple[list[Path], list[str], dict[str, list[int]]]:
+    """Stage files changed since the last push, files pushed then but gone from the stage, and the
+    stage's current record."""
     pushed = json.loads(record.read_text()) if record.exists() else {}
     current: dict[str, list[int]] = {}
     changed = []
@@ -79,15 +97,18 @@ def _changed(record: Path) -> tuple[list[Path], dict[str, list[int]]]:
         current[rel] = [info.st_size, info.st_mtime_ns]
         if pushed.get(rel) != current[rel]:
             changed.append(path)
-    return changed, current
+    removed = sorted(set(pushed) - set(current))
+    return changed, removed, current
 
 
 def push_stage(device: Device) -> None:
     record = BUILD / f"stage-pushed-{device.serial}.json"
     if "yes" not in device.run_as("if [ -x files/arm64-v8a/bin/wineserver ]; then echo yes; fi"):
         record.unlink(missing_ok=True)  # a fresh install: push everything
-    changed, current = _changed(record)
-    print(f"pushing {len(changed)} changed files", flush=True)
+    changed, removed, current = _changed(record)
+    print(f"pushing {len(changed)} changed files, removing {len(removed)}", flush=True)
+    if removed:
+        device.remove(removed)
     batch: list[Path] = []
     size = 0
     for path in [*changed, None]:

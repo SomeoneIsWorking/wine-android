@@ -11,12 +11,15 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import games
 from .games import PREFIX
 from .config import BUILD, HOST_PACKAGE, REPO, Toolchains
-from .device import Device
 from .process import run
+
+if TYPE_CHECKING:
+    from .device import Device  # device imports the stage, which imports this module
 
 SOURCE = REPO / "bench"
 OUTPUT = BUILD / "bench"

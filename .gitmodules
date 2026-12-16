@@ -5,10 +5,6 @@
 [submodule "third_party/fex"]
 	path = third_party/fex
 	url = https://github.com/FEX-Emu/FEX.git
-[submodule "third_party/malibridge"]
-	path = third_party/malibridge
-	url = https://github.com/SomeoneIsWorking/MaliBridge.git
-	branch = opensu
 [submodule "third_party/dxvk"]
 	path = third_party/dxvk
 	url = https://github.com/SomeoneIsWorking/dxvk.git

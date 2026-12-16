@@ -3,9 +3,8 @@
 A game is started by the prefix's C:\\winestart.cmd, which WineActivity runs. The renderer is the
 game's choice for that launch:
   wined3d       Wine's own Direct3D on its Vulkan renderer
-  dxvk-1.10.3   DXVK 1.10.3, through MaliBridge's layer (the activity's default layer)
-  dxvk-fork     the DXVK fork (third_party/dxvk), with no layer: the fork does its own fallbacks
-A DXVK set is copied beside the game and loaded native-first for the DLLs the game uses; wined3d
+  dxvk          the DXVK fork (third_party/dxvk), which picks its own fallbacks for the driver
+DXVK's DLLs are copied beside the game and loaded native-first for the DLLs the game uses; wined3d
 loads Wine's builtins whatever lies beside the game. DXVK logs go to C:\\logs.
 Steam games start through fumarole's fumarole-launch.exe and steamclient, signed in with the
 host's fumarole account.
@@ -19,11 +18,14 @@ import tarfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .config import HOST_PACKAGE, REPO, Toolchains
-from .device import Device
 
-RENDERERS = ("wined3d", "dxvk-1.10.3", "dxvk-fork")
+if TYPE_CHECKING:
+    from .device import Device  # device imports the stage, which imports this module
+
+RENDERERS = ("wined3d", "dxvk")
 ACTIVITY = f"{HOST_PACKAGE}/org.winehq.wine.WineActivity"
 PREFIX = "files/prefix"
 
@@ -72,17 +74,12 @@ def winestart(game: Game, renderer: str) -> str:
         if overrides:
             lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=b")
     else:
-        dxvk_set = renderer.removeprefix("dxvk-")
-        # The fork's ARM64EC build runs natively inside an x64 game
-        folder = "arm64ec" if renderer == "dxvk-fork" and game.arch == "x64" else game.arch
+        # The ARM64EC build runs natively inside an x64 game
+        folder = "arm64ec" if game.arch == "x64" else game.arch
         for dll in game.dlls:
-            lines.append(
-                f"copy /y C:\\dxvk\\{dxvk_set}\\{folder}\\{dll}.dll C:\\{game.folder}\\ >nul"
-            )
+            lines.append(f"copy /y C:\\dxvk\\{folder}\\{dll}.dll C:\\{game.folder}\\ >nul")
         lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=n,b")
         lines.append("set DXVK_LOG_PATH=C:\\logs")
-        if renderer == "dxvk-fork":
-            lines.append("set WINE_VULKAN_LAYER=")
     if game.folder:
         lines.append(f"cd /d C:\\{game.folder}")
     command = [game.exe, *game.args]
