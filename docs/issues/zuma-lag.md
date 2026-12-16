@@ -30,3 +30,11 @@ launch), SurfaceFlinger saw 83 frames, most of them 550 ms apart. The game's mai
 of a core. dsound's two mixer threads used 2.7 % and 2.5 %, DXVK's threads under 1 % each, and the
 other game threads under 2 %. The game reports `Resource Loading Time: 42279` ms. The main thread is
 the owner; the sample does not split FEX's JIT from execution, and I/O wait was not measured.
+
+The user, 2026-12-16 (Fedora, relayed): loading should get faster for every game, not just Zuma.
+The fix goes to whatever owns the cost (FEX, Wine or the Android layer), never into a per-game
+path. The main thread's time is to be split into FEX compiling, running translated code, syscalls
+and I/O wait (file reads through Wine's NT layer on Android storage) and Wine-side work, counted in
+load-independent units where possible. The fix is proven before and after against run-to-run spread
+on Zuma and one other game or benchmark. If the proper fix is too big, it is reported with its size
+instead of a stopgap.
