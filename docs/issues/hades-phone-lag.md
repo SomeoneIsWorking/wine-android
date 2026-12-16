@@ -104,3 +104,17 @@ resident, 1.37 GB swapped) against the phone's free memory. FEX's JIT code is at
 `smaps` with Wine's view of the process (its `VirtualQuery` regions) from a Hades run, which waits
 for the user.
 
+Split through the D3D11 bench instead (2026-12-16, `scratch/bench-mem`): the bench is a Wine, FEX
+and DXVK process on the same driver with no game in it. Mid-run its smaps hold about 105 MB of
+anonymous memory (39 MB read-write, 23 MB scudo heap, 22 MB executable FEX code, 21 MB read-only PE
+images) and 28 MB of `kgsl`. Taking that as the fixed cost per process, about 1.5 GB of Hades'
+1.63 GB is the game's own heap. The game dominates, so the fix is the device's memory budget (zram,
+the low-memory killer, background apps), not this code.
+
+Beside the game, the run's other processes cost about 0.4 GB together, resident plus swapped: two
+`explorer.exe` (the `/desktop=shell` one 136 MB resident in the bench run, about 98 MB in Hades'
+run), two `winedevice.exe` (30 and 37 MB), `services`, `plugplay`, `svchost`, `rpcss` and
+`start.exe` (17 to 34 MB each), and the host app's Java process (173 MB resident). The bench is a
+console program, so its runs also carry a `conhost.exe` of 266 MB resident that a game launch no
+longer has. Bench results on the phone therefore run under more memory pressure than a game.
+
