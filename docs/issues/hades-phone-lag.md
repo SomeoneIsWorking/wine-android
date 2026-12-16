@@ -3,6 +3,12 @@
 On 2026-12-16 (HONOR 600, through the coordinator), with the sound now working, the user said Hades
 still performs very badly on the phone.
 
+The user, the same day (through the coordinator), after Hades was relaunched several times for
+measurements: no more Hades runs. Performance is worked from the data already taken and from
+benchmark programs (`bench/d3d11` through the tool's `bench`, or a proper D3D11 benchmark fetched
+or built): read, reason, build and measure on the bench. A game is run again only to show a
+finished fix, and only when the user asks for it.
+
 On 2026-12-15 the user reported Hades on the HONOR 600 (VKJ-NX9, Snapdragon SM7750, 8 GB,
 Android 17) running very laggy; earlier the same day the whole phone looked hung during a run.
 
