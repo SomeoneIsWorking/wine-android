@@ -158,6 +158,20 @@ Order on the Maleoon, one fork commit each:
      components for five values, a per-component destination factor next to a source term
      becomes its average and an alpha source term beside it is dropped, logged per shader
      variant. `d3d11_draw` blends with a dual-source alpha factor and a color factor.
+   - Done (2026-12-16): buffer view offsets. The Maleoon's texel and storage buffer offset
+     alignment is 256 bytes (`tests/vkcaps`), so raw buffers become texel buffers and a view at
+     a smaller offset read from the aligned-down start (`d3d11_draw`: a raw load inside a view at
+     byte 128 read dword 4). Where `minTexelBufferOffsetAlignment` exceeds a dword, D3D11 buffer
+     SRVs and UAVs (`DxvkBufferViewKey::shaderOffset`) start at the aligned offset below their
+     own, `DxvkDevice::getTexelBufferElementOffset` gives the elements in between, the context
+     writes that count as a 16-bit push data word per binding, and shaders add it to each texel
+     buffer address and subtract it from the size query (`rewriteTexelBufferOffsets`, sharing the
+     sampler indices' push word tables); the clear shader adds it to its offset. A stage whose
+     push data cannot hold the words logs it and reads from the aligned start. DXVK's own copy
+     shaders still create texel buffer views at the copy's offset. `dxvk.bufferOffsetAlignment`
+     reports a coarser alignment: on RADV with 256 and the descriptor heap and buffer hidden,
+     `d3d11_draw` passes under the validation layer and fails the view checks when the context
+     writes zero instead; on the tablet it passes every check.
    - In progress: without `textureCompressionBC`, BC1 to BC5 images hold decoded texels
      (`getBcDecodedFormat`: RGBA8, R8 or RG8, UNORM, SNORM or sRGB as the BC format is) and keep
      the BC format as `DxvkImageCreateInfo::dataFormat`. The adapter decides it
@@ -178,14 +192,10 @@ On 2026-12-15, after these steps, DXVK on the tablet names what is still missing
 Extended dynamic state 1 and 2, dynamic rendering, `shaderInt64`, `nullDescriptor`,
 `robustBufferAccess2`, `dualSrcBlend` and BC1 to BC5 have since been done (above). On
 2026-12-15 DXVK accepts the Maleoon: `d3d11_clear` clears and reads back on the tablet, and
-`d3d11_draw` passes there except one check, and skips the viewport index test, which D3D11 refuses
+`d3d11_draw` passes there except one check (the buffer view offset, done since), and skips the viewport index test, which D3D11 refuses
 on a device without the feature. Left for this step:
 
 - BC6H and BC7 decoding.
-- Buffer view offsets: the Maleoon's texel and storage buffer offset alignment is 256 bytes
-  (`tests/vkcaps`), so raw and structured buffers become texel buffers and a view at a smaller
-  offset reads from the aligned-down start (`d3d11_draw`: raw load inside a view at byte 128
-  reads dword 4). The view binds at the aligned offset and the shader adds the remainder.
 - Storage image writes without a format: the device has neither
   `shaderStorageImageWriteWithoutFormat` nor `VK_KHR_format_feature_flags2`, and built-in shaders
   write storage images declared without one (validation layer, `VUID-RuntimeSpirv-apiVersion-07954`).

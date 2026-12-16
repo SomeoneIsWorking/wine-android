@@ -2,8 +2,8 @@
 // depth test and write, depth bias, stencil test and write, cull mode, discard, dual-source
 // blending, vertices from a strided vertex buffer, an MSAA resolve, two viewports with a shader
 // that selects one, a vertex output wider than the pixel shader reads, groupshared memory in
-// compute, zeroes read from unbound resources, buffer accesses past a view's end (loads read zero,
-// stores and atomics are dropped), BC blocks read back as texels, and a frame shaped like Hades':
+// compute, zeroes read from unbound resources, buffer accesses through views at an offset below the
+// device's alignment and past a view's end (loads read zero, stores and atomics are dropped), BC blocks read back as texels, and a frame shaped like Hades':
 // an indexed draw into a screen-sized typeless BGRA target, sampled into a BGRA target, and
 // Hades' sprite vertex shader, whose inputs and outputs share their names.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
