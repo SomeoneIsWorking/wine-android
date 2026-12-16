@@ -49,6 +49,11 @@ Checked on 2026-12-16 with `llvm-objdump`: they already use SSE2. wined3d (i386)
 instructions against 7628 SSE, ddraw 142 against 998 and DXVK's x32 d3d9 687 against 17507; the x87
 left is the i386 ABI returning floats on the x87 stack. No build flag change is needed.
 
+The user decided on 2026-12-16 (Fedora, relayed): games whose own checks want an NVIDIA or ATI
+card get one reported through a list, so Zuma's Revenge stops asking about Hi-Res on the tablet.
+The list is DXVK's per-app profiles (`src/util/config/config.cpp`), with `popcapgame1.exe` given an
+ATI or NVIDIA vendor and device; every other game keeps the honest adapter.
+
 ## Proof
 
 1. On Fedora: Zuma's Revenge or a DirectDraw/Direct3D 7 test with the fork's ddraw. Done on
