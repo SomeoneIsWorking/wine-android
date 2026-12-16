@@ -6,6 +6,7 @@ Build steps (`build all` runs them in order):
   fex          FEX's libarm64ecfex.dll and libwow64fex.dll     -> build/fex-*/install
   malibridge   MaliBridge's Vulkan layer                       -> build/malibridge
   dxvk         the DXVK fork as Wine PE DLLs, x86 and x64      -> build/dxvk-pe/install
+  bench        the benchmark programs (bench/)                 -> build/bench
   stage        the tree WineActivity runs from                 -> build/stage
   apk          the host app (WineActivity, debuggable)         -> build/host-apk/winehost.apk
 
@@ -15,6 +16,9 @@ Device commands (adb; --serial picks the device):
   put SOURCE FOLDER       copies a host directory to C:\\FOLDER in the prefix
   launch GAME RENDERER    writes C:\\winestart.cmd for GAME and starts the app (games.py)
   collect GAME LABEL      screenshot and logs -> scratch/GAME/LABEL-<time>/
+  bench BENCH RENDERER LABEL
+                          runs a bench, with CPU per thread and SurfaceFlinger timestats
+                          -> scratch/BENCH/LABEL-<time>/
 
 Toolchains: WINE_ANDROID_NDK, ANDROID_HOME, WINE_ANDROID_LLVM_MINGW, WINE_ANDROID_DEPS (FreeType
 and GnuTLS for Android, README), WINE_ANDROID_VULKAN_HEADERS, WINE_ANDROID_FUMAROLE_WINDOWS,
@@ -26,7 +30,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import device, dxvk, fex, games, host_apk, malibridge, stage, wine
+from . import bench, device, dxvk, fex, games, host_apk, malibridge, stage, wine
 from .config import Toolchains
 
 BUILD_STEPS = {
@@ -35,6 +39,7 @@ BUILD_STEPS = {
     "fex": fex.build,
     "malibridge": malibridge.build,
     "dxvk": dxvk.build,
+    "bench": bench.build,
     "stage": stage.build,
     "apk": host_apk.build,
 }
@@ -62,6 +67,10 @@ def main() -> None:
     collect = commands.add_parser("collect", help="save a screenshot and the logs")
     collect.add_argument("game", choices=games.GAMES)
     collect.add_argument("label")
+    measure = commands.add_parser("bench", help="run a bench and save its result")
+    measure.add_argument("bench", choices=bench.PROGRAMS)
+    measure.add_argument("renderer", choices=games.RENDERERS)
+    measure.add_argument("label")
     args = parser.parse_args()
 
     tc = Toolchains.from_env()
@@ -81,6 +90,8 @@ def main() -> None:
         games.launch(target, args.game, args.renderer, args.winedebug)
     elif args.command == "collect":
         games.collect(target, args.game, args.label)
+    elif args.command == "bench":
+        bench.measure(target, args.bench, args.renderer, args.label)
 
 
 if __name__ == "__main__":

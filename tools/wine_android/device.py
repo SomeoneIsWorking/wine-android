@@ -10,11 +10,12 @@ import io
 import json
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 from . import host_apk, stage
 from .config import BUILD, HOST_PACKAGE, Toolchains
-from .process import run
+from .process import output, run
 
 
 class Device:
@@ -24,6 +25,25 @@ class Device:
 
     def shell(self, command: str) -> None:
         run([*self.adb, "shell", command])
+
+    def query(self, command: str) -> str:
+        """Runs a shell command as adb's user; returns its output."""
+        return output([*self.adb, "shell", command])
+
+    def wake(self) -> None:
+        """Turns the screen on with the keyguard dismissed; a hidden surface never presents."""
+        self.shell("input keyevent KEYCODE_WAKEUP")
+        self.shell("wm dismiss-keyguard")
+        for _ in range(20):
+            awake = "mWakefulness=Awake" in self.query("dumpsys power")
+            if awake and "isKeyguardShowing=false" in self.query("dumpsys window"):
+                return
+            time.sleep(0.5)
+        raise SystemExit("the screen stays off or locked; unlock the device and run again")
+
+    def sleep(self) -> None:
+        self.shell("input keyevent KEYCODE_HOME")
+        self.shell("input keyevent KEYCODE_SLEEP")
 
     def run_as(self, command: str) -> str:
         """Runs a shell command in the app's data directory as the app; returns its output."""

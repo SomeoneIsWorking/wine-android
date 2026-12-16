@@ -4,6 +4,7 @@
     share/wine                     Wine's data, Wine Mono
     prefix/drive_c/dxvk/<set>/x64, x32 (and arm64ec for the fork)
                                    DXVK builds a game picks from (games.py): 1.10.3, fork
+    prefix/drive_c/bench           the benchmark programs (bench.py)
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import assets, dxvk, fex, malibridge, wine
+from . import assets, bench, dxvk, fex, malibridge, wine
 from .config import BUILD, Toolchains
 
 STAGE = BUILD / "stage"
@@ -49,3 +50,5 @@ def build(tc: Toolchains) -> None:
         for dll in sorted((dxvk.INSTALL / folder).glob("*.dll")):
             _link(dll, DXVK_SETS / "fork" / folder)
     _link(dxvk.INSTALL / "revision", DXVK_SETS / "fork")
+    for program in bench.programs():
+        _link(program, STAGE / "prefix/drive_c/bench")

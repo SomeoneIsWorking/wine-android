@@ -32,4 +32,14 @@ bench first. Hades is then run once as the end-to-end check.
 
 ## State
 
-Not started.
+The D3D11 bench (`bench/d3d11`) and the tool's `bench` command are in. Per frame the scene uploads
+one 256x256 texture, draws 2000 sprites into a 1280x720 target (a `WRITE_DISCARD` constant buffer
+map and a texture switch per draw, a blend switch every 250 draws), and filters it into the back
+buffer; 60 warm-up frames, then 1800 measured. The bench creates `<result>.measuring` when the
+measured frames start, and the tool takes per-thread CPU from then until the bench exits.
+
+On the tablet (Maleoon 910, the fork, 2026-12-16): p50 9.8 ms, p95 13.7 ms, p99 14.7 ms, worst
+17.4 ms, 99.5 fps; `dxvk-cs` 99% of a core, the bench's own thread 36%, `dxvk-queue` 30%,
+`dxvk-submit` 9% over a 17.5 s window. The scene is CPU-bound on DXVK's CS thread there.
+
+Not yet run on the phone or the PC; D3D9 and D3D12 benches and the downloaded set are not started.

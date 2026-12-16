@@ -55,6 +55,12 @@ GAMES = {
         dlls=("d3d11", "dxgi"),
         appid=1145360,
     ),
+    "d3d11-bench": Game(
+        exe="d3d11_bench.exe",
+        folder="bench",
+        dlls=("d3d11", "dxgi"),
+        args=("C:\\logs\\d3d11_bench.txt",),
+    ),
 }
 
 

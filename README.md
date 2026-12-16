@@ -20,6 +20,8 @@ Built with AI assistance (Claude and other LLMs).
 - `tools/wine_android`: builds Wine, FEX's DLLs, MaliBridge's layer, the DXVK fork's PE DLLs and the
   host app, installs them on a device and starts games there (`uv run --frozen python -m
   tools.wine_android --help`).
+- `bench`: benchmark programs that draw a fixed scene for a fixed number of frames and write
+  frame-time percentiles (`docs/plans/benchmarks.md`).
 - `tests/probe`: an x86 console program that proves translated code ran.
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.
