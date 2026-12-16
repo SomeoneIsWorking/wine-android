@@ -45,9 +45,17 @@ to place them where that process loads them.
 Before the tablet run, check whether the 32-bit Wine PE, wined3d and DXVK builds use x87 maths
 (mingw's i686 default). On the Mac, building them with SSE cut Zuma's Hi-Res loading under Rosetta
 from 285 s to 63 s, and FEX emulates x87 slowly too.
+Checked on 2026-12-16 with `llvm-objdump`: they already use SSE2. wined3d (i386) has 210 x87
+instructions against 7628 SSE, ddraw 142 against 998 and DXVK's x32 d3d9 687 against 17507; the x87
+left is the i386 ABI returning floats on the x87 stack. No build flag change is needed.
 
 ## Proof
 
 1. On Fedora: Zuma's Revenge or a DirectDraw/Direct3D 7 test with the fork's ddraw.
 2. One tablet run: 3-D Acceleration and Hi-Res on in the game's options, a frame, and the loading
    measurement of `docs/issues/zuma-lag.md` in the same run.
+
+The user, 2026-12-16 (relayed): ideally no OpenGL anywhere in the path, as decided for the Mac. The
+target is DirectDraw, Direct3D 7 and Direct3D 8 through DXVK on Vulkan, with OpenGL used nowhere,
+tests included; comparisons on Fedora run wined3d on Vulkan, and the "3-D on" reference is this
+front end once it runs.

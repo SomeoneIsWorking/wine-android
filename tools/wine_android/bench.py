@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import dxvk, games
-from .games import PREFIX
 from .config import BUILD, HOST_PACKAGE, REPO, Toolchains
+from .games import PREFIX
 from .process import run
 
 if TYPE_CHECKING:

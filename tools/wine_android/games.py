@@ -38,6 +38,8 @@ class Game:
     dlls: tuple[str, ...] = ()  # the Direct3D DLLs the game loads
     appid: int = 0  # a Steam app, started through fumarole
     args: tuple[str, ...] = field(default=())
+    host_app: str = ""  # its folder under fumarole's apps on this machine, for game-host
+    process_dir: str = ""  # under C:\, the folder its game process runs from when a wrapper copies it there
 
 
 GAMES = {
@@ -59,6 +61,8 @@ GAMES = {
         appid=3620,
         # PopCap's Steam wrapper otherwise relaunches with a -changedir the game rejects
         args=("-changedir",),
+        host_app="Zuma's Revenge",
+        process_dir=r"ProgramData\PopCap Games\ZumasRevenge",
     ),
     # tests/dll-load against Zuma's Revenge's Petite-packed bass.dll; needs that game put first
     "dll-load": Game(
@@ -88,6 +92,25 @@ GAMES = {
 }
 
 
+def steam_env(game: Game) -> dict[str, str]:
+    """What fumarole's steamclient reads for a Steam game; empty for other programs."""
+    if not game.appid:
+        return {}
+    return {
+        "SteamAppId": str(game.appid),
+        "FUMAROLE_CONFIG_DIR": "C:\\fumarole\\config",
+        "FUMAROLE_DATA_DIR": "C:\\fumarole\\data",
+        "FUMAROLE_LOG_FILE": "C:\\logs\\steamclient.log",
+    }
+
+
+def launch_command(game: Game) -> list[str]:
+    """The program and arguments that start the game, through fumarole-launch for a Steam game."""
+    if not game.appid:
+        return [game.exe, *game.args]
+    return ["C:\\fumarole\\fumarole-launch.exe", f"C:\\{game.folder}\\{game.exe}", *game.args]
+
+
 def winestart(game: Game, renderer: str) -> str:
     lines = ["@echo off", "mkdir C:\\logs 2>nul"]
     lines.append('reg add "HKCU\\Software\\Wine\\Direct3D" /v renderer /d vulkan /f >nul')
@@ -104,35 +127,28 @@ def winestart(game: Game, renderer: str) -> str:
         lines.append("set DXVK_LOG_PATH=C:\\logs")
     if game.folder:
         lines.append(f"cd /d C:\\{game.folder}")
-    command = [game.exe, *game.args]
-    if game.appid:
-        lines += [
-            f"set SteamAppId={game.appid}",
-            "set FUMAROLE_CONFIG_DIR=C:\\fumarole\\config",
-            "set FUMAROLE_DATA_DIR=C:\\fumarole\\data",
-            "set FUMAROLE_LOG_FILE=C:\\logs\\steamclient.log",
-        ]
-        command = ["C:\\fumarole\\fumarole-launch.exe", f"C:\\{game.folder}\\{game.exe}",
-                   *game.args]
+    lines += [f"set {name}={value}" for name, value in steam_env(game).items()]
+    command = launch_command(game)
     # Started detached so cmd and its console window (a screen-sized bitmap in conhost) exit
     lines.append('start "" ' + " ".join(command))
     return "\r\n".join(lines) + "\r\n"
 
 
+# fumarole's Windows binaries and their names under C:\fumarole; Steam2-era games load the 32-bit
+# steamclient as steam.dll (fumarole docs/steamclient.md)
+FUMAROLE_FILES = (
+    ("fumarole-launch.exe", "fumarole-launch.exe"),
+    ("steamclient.dll", "fumarole-steamclient.dll"),
+    ("steamclient64.dll", "fumarole-steamclient64.dll"),
+    ("steamclient.dll", "steam.dll"),
+)
+
+
 def stage_fumarole(tc: Toolchains, device: Device) -> None:
     """fumarole's Windows binaries under their staged names, and the host's stored account."""
-    names = {
-        "fumarole-launch.exe": "fumarole-launch.exe",
-        "steamclient.dll": "fumarole-steamclient.dll",
-        "steamclient64.dll": "fumarole-steamclient64.dll",
-    }
     device.run_as(f"mkdir -p {PREFIX}/drive_c/fumarole/config {PREFIX}/drive_c/fumarole/data")
-    for source, name in names.items():
+    for source, name in FUMAROLE_FILES:
         device.write_file(f"{PREFIX}/drive_c/fumarole/{name}", (tc.fumarole_windows / source).read_bytes())
-    # Steam2-era games load the 32-bit steamclient as steam.dll (fumarole docs/steamclient.md).
-    device.write_file(
-        f"{PREFIX}/drive_c/fumarole/steam.dll", (tc.fumarole_windows / "steamclient.dll").read_bytes()
-    )
     device.write_file(
         f"{PREFIX}/drive_c/fumarole/config/account", (tc.fumarole_config / "account").read_bytes()
     )

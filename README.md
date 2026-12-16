@@ -29,6 +29,9 @@ Built with AI assistance (Claude and other LLMs).
   its left half colour-filled and its right half written through a lock, reads both back and
   prints PASS or FAIL; `d3d-host` runs it with a screenshot under this machine's Wine, with the
   fork's wined3d.
+- `game-host`: runs a game from fumarole's apps on this machine in its own prefix and headless
+  Gamescope, with clicks and keys at set times, frames from Gamescope's PipeWire stream, and the
+  fork's ddraw, d3d9 and wined3d with `--fork-d3d`.
 - `tests/buffer-cache`: a host check of `wineandroid.drv`'s buffer cache (`check buffer-cache`).
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.

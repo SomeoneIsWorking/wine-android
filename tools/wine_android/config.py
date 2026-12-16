@@ -30,6 +30,7 @@ class Toolchains:
     deps: Path
     fumarole_windows: Path
     fumarole_config: Path
+    fumarole_apps: Path
     jobs: int
 
     @staticmethod
@@ -47,6 +48,7 @@ class Toolchains:
             fumarole_config=_path(
                 "XDG_CONFIG_HOME", home / ".config"
             ) / "fumarole",
+            fumarole_apps=_path("XDG_DATA_HOME", home / ".local/share") / "fumarole/apps",
             jobs=int(os.environ.get("WINE_ANDROID_JOBS", "8")),
         )
 

@@ -30,10 +30,16 @@ Host commands:
                           tests/ddraw-front with a screenshot, then Wine's ddraw and d3d9 tests,
                           under this machine's Wine with the host-d3d modules, in a virtual
                           desktop window -> scratch/d3d-host/LABEL-<time>/
+  game-host GAME LABEL [--renderer R] [--reg KEY VALUE DWORD]... [--seconds S] [--interval I]
+            [--winedebug D] [--click T X Y]... [--key T NAME]... [--fork-d3d]
+                          a Steam game from fumarole's apps under this machine's Wine, in its own
+                          prefix and headless Gamescope: frames every I seconds, clicks and keys
+                          at the times given, and the game's PopCap registry keys
+                          -> scratch/game-host/LABEL-<time>/
   check NAME              builds and runs a host check of fork code (checks.py)
 
 Toolchains: WINE_ANDROID_NDK, ANDROID_HOME, WINE_ANDROID_LLVM_MINGW, WINE_ANDROID_DEPS (FreeType
-and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, WINE_ANDROID_JOBS.
+and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, XDG_DATA_HOME (fumarole's apps), WINE_ANDROID_JOBS.
 """
 
 from __future__ import annotations
@@ -41,7 +47,19 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import bench, checks, device, dxvk, fex, games, host_apk, host_d3d, stage, wine
+from . import (
+    bench,
+    checks,
+    device,
+    dxvk,
+    fex,
+    games,
+    host_apk,
+    host_d3d,
+    host_game,
+    stage,
+    wine,
+)
 from .config import Toolchains
 
 BUILD_STEPS = {
@@ -92,6 +110,21 @@ def main() -> None:
     d3d_host = commands.add_parser("d3d-host", help="run the d3d tests under this machine's Wine")
     d3d_host.add_argument("label")
     d3d_host.add_argument("--renderer", default="vulkan", choices=("vulkan", "gl"))
+    game_host = commands.add_parser("game-host", help="run a fumarole game under this machine's Wine")
+    game_host.add_argument("game", choices=games.GAMES)
+    game_host.add_argument("label")
+    game_host.add_argument("--renderer", default="gl", choices=("vulkan", "gl", "no3d"))
+    game_host.add_argument("--reg", nargs=3, action="append", default=[], metavar=("KEY", "VALUE", "DWORD"),
+                           help="a REG_DWORD under HKCU to set before the start")
+    game_host.add_argument("--seconds", type=float, default=60.0)
+    game_host.add_argument("--interval", type=float, default=5.0)
+    game_host.add_argument("--winedebug", default="-all", help="WINEDEBUG for the run (in wine.log)")
+    game_host.add_argument("--click", nargs=3, action="append", default=[], metavar=("T", "X", "Y"),
+                           help="a left click at X,Y of Gamescope's 1280x800 screen T seconds in")
+    game_host.add_argument("--fork-d3d", action="store_true",
+                           help="load the fork's ddraw, d3d9 and wined3d (build host-d3d) instead of this Wine's")
+    game_host.add_argument("--key", nargs=2, action="append", default=[], metavar=("T", "NAME"),
+                           help="an xdotool key name pressed T seconds in")
     host_check = commands.add_parser("check", help="build and run a host check of fork code")
     host_check.add_argument("name", choices=checks.CHECKS)
     args = parser.parse_args()
@@ -122,6 +155,9 @@ def main() -> None:
         bench.sample(target, args.exe, args.label, args.seconds)
     elif args.command == "check":
         checks.check(args.name)
+    elif args.command == "game-host":
+        host_game.run(tc, args.game, args.label, args.renderer, args.reg, args.seconds, args.interval,
+                     args.winedebug, host_game.actions(args.click, args.key), args.fork_d3d)
     elif args.command == "d3d-host":
         host_d3d.test(args.label, args.renderer)
 

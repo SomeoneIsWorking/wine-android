@@ -14,6 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import host_prefix
 from .config import BUILD, REPO, WINE_SRC, Toolchains
 from .process import run
 from .wine import TOOLS_DIR
@@ -80,17 +81,24 @@ def _env(renderer: str) -> dict[str, str]:
                 WINEDLLOVERRIDES="ddraw,d3d9,wined3d=n", WINE_D3D_CONFIG=f"renderer={renderer}")
 
 
-def _stage() -> None:
-    WORK.mkdir(parents=True, exist_ok=True)
-    for name, path in {**MODULES, **TEST_PROGRAMS}.items():
+def stage_modules(dest: Path) -> None:
+    """Writes the fork's MODULES into dest without the builtin mark, so Wine loads them as native."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for name, path in MODULES.items():
         image = bytearray((HOST_DIR / path).read_bytes())
-        if name in MODULES:
-            end = BUILTIN_MARK_OFFSET + len(BUILTIN_MARK)
-            if image[BUILTIN_MARK_OFFSET:end] != BUILTIN_MARK:
-                raise RuntimeError(f"{name} has no builtin mark at {BUILTIN_MARK_OFFSET:#x}")
-            image[BUILTIN_MARK_OFFSET:end] = bytes(len(BUILTIN_MARK))
+        end = BUILTIN_MARK_OFFSET + len(BUILTIN_MARK)
+        if image[BUILTIN_MARK_OFFSET:end] != BUILTIN_MARK:
+            raise RuntimeError(f"{name} has no builtin mark at {BUILTIN_MARK_OFFSET:#x}")
+        image[BUILTIN_MARK_OFFSET:end] = bytes(len(BUILTIN_MARK))
+        (dest / name).unlink(missing_ok=True)
+        (dest / name).write_bytes(image)
+
+
+def _stage() -> None:
+    stage_modules(WORK)
+    for name, path in TEST_PROGRAMS.items():
         (WORK / name).unlink(missing_ok=True)
-        (WORK / name).write_bytes(image)
+        shutil.copyfile(HOST_DIR / path, WORK / name)
     shutil.copyfile(FRONT_EXE, WORK / FRONT_EXE.name)
 
 
@@ -105,14 +113,7 @@ def test(label: str, renderer: str) -> Path:
     out.mkdir(parents=True)
     _stage()
     env = _env(renderer)
-    if not (PREFIX / "system.reg").exists():
-        subprocess.run(["wine", "wineboot", "--init"], env=env, check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        name, size = DESKTOP
-        for key, value, data in ((r"HKCU\Software\Wine\Explorer", "Desktop", name),
-                                 (r"HKCU\Software\Wine\Explorer\Desktops", name, size)):
-            subprocess.run(["wine", "reg", "add", key, "/v", value, "/d", data, "/f"], env=env, check=True,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    host_prefix.ensure(PREFIX, env, DESKTOP)
 
     result = out / "ddraw-front.txt"
     with subprocess.Popen(["wine", FRONT_EXE.name, f"Z:{result}"], cwd=WORK, env=env,
