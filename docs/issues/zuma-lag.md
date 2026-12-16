@@ -38,3 +38,33 @@ and I/O wait (file reads through Wine's NT layer on Android storage) and Wine-si
 load-independent units where possible. The fix is proven before and after against run-to-run spread
 on Zuma and one other game or benchmark. If the proper fix is too big, it is reported with its size
 instead of a stopgap.
+
+## Main thread split, 2026-12-16
+
+`profile popcapgame1.exe` on the MatePad, DXVK fork 6d71a46f, game in its software path (`Is3D` 0),
+main thread only, 1 ms samples over the first 50 s:
+
+| owner | ff16 run | dpi run |
+|---|---|---|
+| translated x86 code | 94.0 % | 94.8 % |
+| FEX (JIT compile, dispatch, x87 softfloat) | 3.9 % | 3.3 % |
+| kernel | 1.7 % | 1.5 % |
+| Wine Unix and PE, native libraries | 0.4 % | 0.4 % |
+
+The JIT compile is about a third of FEX's share (register allocation, decode, emit): about 1 % of
+the main thread. File reads are 160 KB and 5000 syscalls over the load; I/O wait is not a cost. The
+main thread sleeps in Wine's `NtDelayExecution` (`select`) for 18 % of the window, which is the
+game's own `Sleep`. The process uses 220e9 user instructions in the window. On Fedora the same
+load runs 61 % in `popcapgame1.exe` and 18 % in `j2k-codec.dll` (JPEG 2000 decoding), so the cost
+is the game's own image decoding running as translated code.
+
+`Resource Loading Time` was 43504 and 43532 ms in the two runs. One diagnostic run with
+`FEX_TSOENABLED=0` read 30653 ms (instructions 238e9, about the same work): about 30 % of the load
+is FEX's x86 memory-order emulation (TSO) on loads and stores. TSO off is not a fix, since it is
+unsafe for multithreaded guests.
+
+Next: the owner is FEX's TSO emulation of plain loads and stores on single-thread-owned memory.
+Candidates are FEX's existing TSO options measured one at a time (`TSOAutoMigration`,
+`MemcpySetTSO`, `VectorTSO`, `HalfBarrierTSO` against the device's LRCPC2), then a codegen change in
+the FEX fork if none fits; each proven on Zuma and Snakebird twice per side against the spread.
+The FEX fork change is likely days, not hours.

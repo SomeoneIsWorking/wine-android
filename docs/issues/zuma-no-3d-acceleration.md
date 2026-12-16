@@ -85,3 +85,22 @@ DXVK already reports the Maleoon (vendor 0x19e5) as an AMD Radeon RX 6700 XT (0x
 upstream hides vendors other than AMD, NVIDIA and Intel. The game's start-up `compat.cfg` check
 still logs `isHiResHardware = false`, because at that point the vendor comes from Wine's
 `EnumDisplayDevicesA` device ID, not from Direct3D.
+
+## DXVK fork on the tablet, 2026-12-16
+
+The fork's d3d9 fixed-function path needed 18 vertex attributes and a 17th binding for absent
+inputs; the Maleoon 910 has 16 of each, so every fixed-function pipeline failed. DXVK fork 6d71a46f
+moves the two tweening inputs last, drops them (and `D3DVTXPCAPS_TWEENING`) on devices with 16
+attributes, and leaves absent inputs to the pipeline compile, which reads them as zero; the null
+stream stays only where pipeline libraries need it. On the tablet no pipeline errors remain. Fedora
+is unchanged: Hi-Res level 1 rolls its balls (`scratch/game-host/ff16-roll-202441`), and with
+pipeline libraries off the title screen draws (`sw-nogpl-204852`).
+
+The game's window landed at 213x160 under DXVK (DPI-aware process, 360 system DPI); Wine fork
+cb9aa51c4d6 runs an application-set mode at the setter's DPI, and the window is now 800x600 and
+fills the screen. The screen still shows white during and after the load.
+
+Not yet checked: the tablet prefix still holds `Is3D` 0 and an empty Test3D `FailureReason` from an
+earlier run, so these runs drew through the game's software path, and the Hi-Res question was not
+reached. Next: one tablet run with `Is3D` 1 (or the prefix's Test3D key cleared) to see the 3-D
+path draw a frame and whether the Hi-Res question appears; then trace the white screen if it stays.

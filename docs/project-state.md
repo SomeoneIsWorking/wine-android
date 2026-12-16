@@ -81,6 +81,10 @@ Current focus: Steam games through fumarole's steamclient on the MatePad. Snakeb
   mode on the 360 dpi desktop gave it a 213x160 desktop and pointer positions divided by 3.75.
 - `wineandroid: Fit a desktop resized by a mode change to the screen.` One View transform scales the
   picture, and Android maps input through it.
+- `win32u: Run an application-set virtual desktop mode at the setter's DPI.` A DPI-aware game
+  (DXVK's d3d9 makes the process DPI-aware) set 800x600 while the source ran at 96 DPI against the
+  system's 360, so its window landed at 213x160. The mode now runs at the setting thread's DPI,
+  stored as `ModeDpi`; on the MatePad Zuma's window is 800x600 and fills the screen.
 
 The FEX fork (`SomeoneIsWorking/FEX`, branch `android`, on FEX-2611.1) adds:
 

@@ -51,8 +51,11 @@ left is the i386 ABI returning floats on the x87 stack. No build flag change is 
 
 The user decided on 2026-12-16 (Fedora, relayed): games whose own checks want an NVIDIA or ATI
 card get one reported through a list, so Zuma's Revenge stops asking about Hi-Res on the tablet.
-The list is DXVK's per-app profiles (`src/util/config/config.cpp`), with `popcapgame1.exe` given an
-ATI or NVIDIA vendor and device; every other game keeps the honest adapter.
+Redirected on 2026-12-16 (relayed): the list lives in Wine's display device on Android, as a per-app
+setting under Wine's `AppDefaults` registry, read where win32u fills `DeviceID`
+(`dlls/win32u/sysparams.c`, from the GPU's PCI id); no hardcoded table, and only built if the
+question still appears with 3-D on. Not checked yet: the tablet runs so far drew through the
+software path (`docs/issues/zuma-no-3d-acceleration.md`).
 
 ## Proof
 

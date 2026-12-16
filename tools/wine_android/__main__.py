@@ -24,6 +24,10 @@ Device commands (adb; --serial picks the device):
   sample EXE LABEL [--seconds S]
                           CPU per thread of a running EXE and SurfaceFlinger's timestats over S
                           seconds, without relaunching -> scratch/sample/LABEL-<time>/
+  profile EXE LABEL [--seconds S]
+                          waits for EXE, then splits its main thread's time over S seconds into
+                          FEX's translated code, FEX, Wine and the kernel, with its off-CPU waits
+                          (profile.py) -> scratch/profile/LABEL-<time>/
 
 Host commands:
   d3d-host LABEL [--renderer R]
@@ -57,6 +61,7 @@ from . import (
     host_apk,
     host_d3d,
     host_game,
+    profile,
     stage,
     wine,
 )
@@ -93,6 +98,8 @@ def main() -> None:
     launch.add_argument("game", choices=games.GAMES)
     launch.add_argument("renderer", choices=games.RENDERERS)
     launch.add_argument("--winedebug", help="WINEDEBUG for the run (logs to files/log)")
+    launch.add_argument("--env", action="append", default=[], metavar="NAME=VALUE",
+                        help="an environment variable winestart.cmd sets for the game, such as FEX_TSOENABLED=0")
     collect = commands.add_parser("collect", help="save a screenshot and the logs")
     collect.add_argument("game", choices=games.GAMES)
     collect.add_argument("label")
@@ -107,6 +114,10 @@ def main() -> None:
     running.add_argument("exe")
     running.add_argument("label")
     running.add_argument("--seconds", type=float, default=10.0)
+    profiled = commands.add_parser("profile", help="split an exe's main-thread time by owner")
+    profiled.add_argument("exe")
+    profiled.add_argument("label")
+    profiled.add_argument("--seconds", type=float, default=40.0)
     d3d_host = commands.add_parser("d3d-host", help="run the d3d tests under this machine's Wine")
     d3d_host.add_argument("label")
     d3d_host.add_argument("--renderer", default="vulkan", choices=("vulkan", "gl"))
@@ -144,7 +155,8 @@ def main() -> None:
     elif args.command == "put":
         games.put(target, args.source, args.folder)
     elif args.command == "launch":
-        games.launch(target, args.game, args.renderer, args.winedebug)
+        games.launch(target, args.game, args.renderer, args.winedebug,
+                     dict(item.split("=", 1) for item in args.env))
     elif args.command == "collect":
         games.collect(target, args.game, args.label)
     elif args.command == "bench":
@@ -153,6 +165,8 @@ def main() -> None:
         bench.measure_host(args.bench, args.label)
     elif args.command == "sample":
         bench.sample(target, args.exe, args.label, args.seconds)
+    elif args.command == "profile":
+        profile.profile(target, tc, args.exe, args.label, args.seconds)
     elif args.command == "check":
         checks.check(args.name)
     elif args.command == "game-host":

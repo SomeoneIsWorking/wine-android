@@ -32,6 +32,11 @@ Built with AI assistance (Claude and other LLMs).
 - `game-host`: runs a game from fumarole's apps on this machine in its own prefix and headless
   Gamescope, with clicks and keys at set times, frames from Gamescope's PipeWire stream, and the
   fork's wined3d (`--d3d wined3d-fork`) or DXVK (`--d3d dxvk`) loaded as native DLLs.
+- `profile EXE LABEL`: records one process's main thread on the tablet with simpleperf (samples with
+  call chains, instructions retired, thread state and off-CPU waits) and splits its time by owner:
+  translated code, FEX, Wine PE and Unix sides, native libraries and the kernel, with the kernel
+  time charged to its caller (`scratch/profile/LABEL-<time>/summary.txt`). `launch --env NAME=VALUE`
+  sets an environment variable for the game, such as a FEX option.
 - `tests/buffer-cache`: a host check of `wineandroid.drv`'s buffer cache (`check buffer-cache`).
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.
