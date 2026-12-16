@@ -42,7 +42,8 @@ def build(tc: Toolchains) -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     compiler = tc.llvm_mingw / "bin/x86_64-w64-mingw32-clang++"
     for folder, exe in PROGRAMS.values():
-        run([compiler, "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror", "-static",
+        # GUI subsystem: a console program gets a conhost.exe a game launch does not have
+        run([compiler, "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror", "-static", "-mwindows",
              "-o", OUTPUT / exe, SOURCE / folder / "bench.cpp", "-ld3d11", "-ldxgi"])
 
 
