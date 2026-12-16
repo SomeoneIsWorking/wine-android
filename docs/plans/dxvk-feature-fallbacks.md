@@ -205,7 +205,12 @@ on a null `vkCmdCopyBufferToImage2`), and without `maintenance4` a pixel shader'
 to the vertex outputs' vector sizes (`VUID-RuntimeSpirv-maintenance4-06817` in Hades;
 `d3d11_draw`'s interface check passes on RADV with `maintenance4` hidden and shown). On
 2026-12-16: shaders carry no debug names, since the Maleoon's compiler links a vertex input to the
-output of the same name (`d3d11_draw`'s sprite test, Hades' vertex layout and shader).
+output of the same name (`d3d11_draw`'s sprite test, Hades' vertex layout and shader). Without
+`nullDescriptor` the presenter binds the unbound resources' zeroed views for an absent gamma ramp,
+HUD or cursor (`VUID-vkCmdDraw-None-08114`), those views are described in the layout their images
+stay in, and the unbound buffer takes transform feedback usage only with the extension; a Hades run
+on the tablet under the validation layer leaves only the `VK_FORMAT_A8_UNORM` format query and
+`vkQueueSubmit2-semaphore-03868`.
 
 The Maleoon keeps DXVK 1.10.3 with MaliBridge's layer until then.
 

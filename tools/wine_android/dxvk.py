@@ -6,6 +6,7 @@ fork's checked-out commit and its submodules, never uncommitted edits.
 
 from __future__ import annotations
 
+import filecmp
 import shutil
 import subprocess
 from pathlib import Path
@@ -36,21 +37,40 @@ def _snapshot() -> None:
     stamp = SOURCE / ".revision"
     if stamp.exists() and stamp.read_text() == rev:
         return
-    if SOURCE.exists():
-        shutil.rmtree(SOURCE)
-    SOURCE.mkdir(parents=True)
+    staging = BUILD_DIR / "src.new"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
     submodules = output(
         ["git", "-C", DXVK_SRC, "submodule", "foreach", "--quiet", "--recursive",
          "echo $displaypath"]
     ).split()
     for path in ["", *submodules]:
-        dest = SOURCE / path
+        dest = staging / path
         dest.mkdir(parents=True, exist_ok=True)
         archive = subprocess.run(
             ["git", "-C", DXVK_SRC / path, "archive", "HEAD"], check=True, capture_output=True
         ).stdout
         subprocess.run(["tar", "-x", "-C", dest], input=archive, check=True)
+    _sync(staging, SOURCE)
+    shutil.rmtree(staging)
     stamp.write_text(rev)
+
+
+def _sync(src: Path, dest: Path) -> None:
+    # Archived files carry the commit's time, older than objects built from the last snapshot
+    wanted = {p.relative_to(src) for p in src.rglob("*") if p.is_file()}
+    if dest.exists():
+        for p in dest.rglob("*"):
+            if p.is_file() and p.relative_to(dest) not in wanted and p.name != ".revision":
+                p.unlink()
+    for rel in wanted:
+        target = dest / rel
+        if target.is_file() and filecmp.cmp(src / rel, target, shallow=False):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / rel, target)
+        shutil.copymode(src / rel, target)
 
 
 def _cross_file(cpu_family: str, triple: str, path: Path) -> None:
