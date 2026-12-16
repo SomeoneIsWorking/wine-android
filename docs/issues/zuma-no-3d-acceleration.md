@@ -74,7 +74,12 @@ What decides Hi-Res, from `popcapgame1.exe` and the game's `compat.cfg`:
 2026-12-16, MatePad (BKY-W09), `scratch/zumas-revenge/dxvk-201506`: the game loads through DXVK's
 ddraw (DirectDraw compatibility mode, an 800x600 swapchain), but the screen stays black 90 s
 in. DXVK failed two fixed-function pipelines with `VK_ERROR_OUT_OF_HOST_MEMORY` on the Maleoon 910.
-Not traced yet.
+
+Cause: DXVK's fixed-function vertex shader (`src/d3d9/shaders/d3d9_fixed_function_vert.vert`)
+declares 18 inputs, locations 0 to 17. `D3D9DeviceEx::BindInputLayout` feeds the ones the
+declaration lacks from a null binding at index 16 (`NullStreamIdx`). The Maleoon reports
+`maxVertexInputAttributes` 16 and `maxVertexInputBindings` 16 (`cmd gpu vkjson`), the Vulkan
+minimums, so every fixed-function pipeline breaks both limits. Desktop GPUs allow 29 or more.
 
 DXVK already reports the Maleoon (vendor 0x19e5) as an AMD Radeon RX 6700 XT (0x1002, 0x73df):
 upstream hides vendors other than AMD, NVIDIA and Intel. The game's start-up `compat.cfg` check
