@@ -1,0 +1,12 @@
+AArch64 CoRR+word-byte+addr
+{
+uint64_t x; uint64_t y; uint64_t z;
+0:X0=x; 0:X1=y; 0:X2=z; 0:X7=257; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X7=257; 1:X9=1;
+}
+ P0                       | P1 ;
+ STLRH W7,[X0]            | LDRH W3,[X0,#0] ;
+                          | EOR W8,W3,W3 ;
+                          | ADD X10,X0,W8,SXTW ;
+                          | LDRB W4,[X10,#0] ;
+exists (1:X3=257 /\ 1:X4=0)

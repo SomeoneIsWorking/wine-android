@@ -266,15 +266,51 @@ floats or doubles in the same block, and how many blocks box at their end. If fe
 
 `bench/memory-order`, mixed, ns per access on cpu 7 / 4 / 0: `ldapur` with `stlur` 2.68 / 3.47 / 3.40, with
 `swpl` 3.65 / 4.91 / 4.20, with `stllr` 2.67 / 3.46 / 3.39; a plain load whose result the next address depends
-on, with `stlur`, 1.81 / 2.01 / 3.48. Only the last is faster, on the big and middle cores. Its order is not yet
-checked against the memory model.
+on, with `stlur`, 1.81 / 2.01 / 3.48. Only the last is faster, on the big and middle cores.
+
+### Ordering loads by an address dependency: the memory model's answer, nothing built
+
+Each guest load is a plain `ldr` whose address includes `eor c, r, r` of the previous load's result; `c` is one
+fixed register, the chain. Every ordered store stays `stlr`/`stlur`. The tests and verdicts are in
+`tests/memory-order/address-dependency` (29 of one size, 31 of mixed sizes), run in herd7's web build with its
+`aarch64.cat`.
+
+It keeps the x86 order: message passing, load buffering, S, 2+2W, WRC, ISA2, IRIW, and store buffering across
+`mfence`, a locked exchange and a failed `lock cmpxchg` are all forbidden. The same tests without the chain are
+allowed, so the chain is what forbids them. With bytes against halfwords, a load over a smaller own store included, all
+ten cases give the verdict `ldapr` gives today; two of the ten are allowed by both.
+
+What the JIT would have to do, each rule with the test that breaks without it:
+
+| place | rule | without it |
+|---|---|---|
+| after every load | take the chain at once, before the guest can overwrite the result | `MP+rel+po` |
+| load of the thread's own store | on the chain like any other | `MP+rel+rfi-fwd` |
+| next block, branch, dispatcher | the chain register stays live; a branch orders nothing | `MP+branch+unchained` |
+| leaving the JIT (host helper, syscall, ARM64EC call) | `dmb ishld`, or a chained `ldapr` as the last load; an `ldapr` after the exit is too late | `MP+rel+next-acquire` |
+| signal or exception handler | `dmb ishld` on entry and on return | `MP+handler-entry`, `MP+handler-return` |
+| vector and other unordered loads and stores | addressed through the chain, as `ldapr` orders them behind it today; they still do not feed it | `LB+vector-store+unchained`, `MP+rel+vector-first` |
+| `lock cmpxchg` | its address through the chain, since a failed one has no store part | `MP+rel+casal-fail` |
+
+An unordered load followed by an ordered one stays unordered, as today (`MP+rel+vector-first-today`).
+
+Not settled by the model:
+
+- Speed on real loads. The bench hits the L1 cache only. A dependent load cannot start before the previous one
+  returns, so cache misses that overlap today would queue. A bench with misses and pointer-free array
+  walks comes before any JIT code.
+- The A510 gains nothing (3.48 against 3.40).
+- The chain takes a register. The 32-bit JIT has 14 for allocation, x86-64 has 7 and ARM64EC 6.
+
+On the bench's mix the cost above plain accesses falls by 41 % on cpu 7 and 53 % on cpu 4. Of the 38 s in row 2 that is
+at most 15 to 20 s, before the queueing of misses.
 
 ### Ranking
 
 | | change | can win of 107 s | size and risk |
 |---|---|---|---|
 | 1 | x87 fast paths in FEX (landed) | 21 s won | above |
-| 2 | another ordered load/store sequence for these cores | up to 38 s, unknown until one is found | small in code, each candidate through the bench and the memory model first |
+| 2 | loads ordered by an address dependency, `stlur` kept | at most 15 to 20 s, less where loads miss the cache | right by the memory model with the seven rules above; every exit from the JIT and every handler is touched; a bench with cache misses first |
 | 3 | Box64 as the x86 CPU, one timed run with ordering and precision on | unknown | a build and a stage change; a second translator to keep working |
 | 4 | plain stores to memory only one thread uses, ordered again when another thread touches it | up to 38 s | a new mechanism across FEX's JIT and memory tracking; high risk |
 | 5 | an optimising second tier | little on this load | a compiler project |

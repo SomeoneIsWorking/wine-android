@@ -1,0 +1,30 @@
+# herd7 -cat aarch64.cat
+MP+rel+addr                forbidden  loads in one block
+LB+rel+plain               forbidden  load then store
+S+rel+plain                forbidden
+2+2W+rels                  forbidden
+WRC+rel+addr               forbidden
+ISA2+rels+addr             forbidden
+IRIW+addrs                 forbidden
+MP+rel+addr-addr           forbidden  through a third load
+MP+rel+addr-fwd-addr       forbidden  the middle load reads its own store
+MP+rel+rfi-fwd             allowed    a load from its own store, then on
+MP+rel+po                  allowed    chain lost: result overwritten before it is used
+MP+rel+kept                forbidden  result overwritten, chain taken first
+MP+rel+next-acquire        allowed    next block starts with ldapr, no chain
+MP+rel+last-acquire        forbidden  block ends with ldapr, next starts plain
+MP+rel+chain-last-acquire  forbidden  plain, then a chained ldapr as the last load, next block plain
+MP+rel+ishld               forbidden  dmb ishld at the block end
+MP+rel+vector-between      forbidden  an unordered load between chained ones
+MP+rel+vector-first        allowed    unordered load first, then a chained one that skips it
+MP+rel+vector-first-today  allowed    the same with ldapr second, as FEX does today
+SB+rel+swpal+plain         forbidden  locked exchange
+SB+rel+swpal-apart+plain   forbidden  on different words
+SB+rel+casal-fail+plain    forbidden  failing cmpxchg
+SB+rel+dmb                 forbidden  mfence
+MP+rel+casal-fail          allowed    load, then a failing cmpxchg reads, no chain
+MP+rel+casal-fail-chained  forbidden  the same with its address chained
+MP+rel+casal-fail-today    forbidden  ldapr before it, as today
+MP+rel+swpal-reads         forbidden  load, then a locked exchange reads, no chain
+MP+rel+casal-then-plain    forbidden  a failing cmpxchg reads first, then a load
+CoRR                       forbidden  one location twice

@@ -1,0 +1,13 @@
+AArch64 SB+own-byte+word+other+addr
+{
+uint64_t x; uint64_t y; uint64_t z;
+0:X0=x; 0:X1=y; 0:X2=z; 0:X7=257; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X7=257; 1:X9=1;
+}
+ P0                       | P1 ;
+ STLRB W9,[X0]            | STLRH W9,[X1] ;
+ LDRH W3,[X0,#0]          | DMB ISH ;
+ EOR W8,W3,W3             | LDRH W3,[X0,#0] ;
+ ADD X10,X1,W8,SXTW       | ;
+ LDRH W4,[X10,#0]         | ;
+exists (0:X3=1 /\ 0:X4=0 /\ 1:X3=0)

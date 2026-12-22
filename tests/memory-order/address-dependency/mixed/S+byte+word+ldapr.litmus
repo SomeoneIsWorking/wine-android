@@ -1,0 +1,11 @@
+AArch64 S+byte+word+ldapr
+{
+uint64_t x; uint64_t y; uint64_t z;
+0:X0=x; 0:X1=y; 0:X2=z; 0:X7=257; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X7=257; 1:X9=1;
+}
+ P0                       | P1 ;
+ MOV W7,#514              | LDAPRH W3,[X1] ;
+ STLRH W7,[X0]            | STLRB W9,[X0] ;
+ STLRH W9,[X1]            | ;
+exists (1:X3=1 /\ x=514)

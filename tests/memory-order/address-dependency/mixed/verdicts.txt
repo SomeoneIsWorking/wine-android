@@ -1,0 +1,32 @@
+# herd7 -cat aarch64.cat -variant mixed
+MP+byte-store+word-loads+ldapr  forbidden  a byte is stored, the word is loaded
+MP+word-store+byte-loads+ldapr  forbidden  a word is stored, its bytes are loaded
+CoRR+bytes-of-word+ldapr        forbidden  two bytes of one stored word
+CoRR+word-byte+ldapr            forbidden  the word, then a byte of it
+MP+own-byte+word+ldapr          forbidden  a load over an own byte store, then on
+LB+own-byte+word+ldapr          forbidden  load, overlapping store, store
+MP+rel-same-word+ldapr          forbidden  bytes of one word as the two locations
+SB+own-bytes+word+ldapr         allowed    each stores its byte and loads the word: both miss the other
+SB+own-byte+word+other+ldapr    allowed    own byte store, the word, then another location
+S+byte+word+ldapr               forbidden  load, then a byte store against a word store
+MP+byte-store+word-loads+addr   forbidden  a byte is stored, the word is loaded
+MP+word-store+byte-loads+addr   forbidden  a word is stored, its bytes are loaded
+CoRR+bytes-of-word+addr         forbidden  two bytes of one stored word
+CoRR+word-byte+addr             forbidden  the word, then a byte of it
+MP+own-byte+word+addr           forbidden  a load over an own byte store, then on
+LB+own-byte+word+addr           forbidden  load, overlapping store, store
+MP+rel-same-word+addr           forbidden  bytes of one word as the two locations
+SB+own-bytes+word+addr          allowed    each stores its byte and loads the word: both miss the other
+SB+own-byte+word+other+addr     allowed    own byte store, the word, then another location
+S+byte+word+addr                forbidden  load, then a byte store against a word store
+MP+word-store+byte-loads+plain  allowed    control: no chain
+MP+own-byte+word+plain          allowed    control: no chain
+LB+vector-store+ldapr           forbidden  today: ldapr, then a plain store
+LB+vector-store+unchained       allowed    plain store that ignores the chain
+LB+vector-store+addr            forbidden  plain store addressed through the chain
+MP+vector-load+addr             forbidden  plain load addressed through the chain, then a chained one
+MP+branch+addr                  forbidden  chain register carried into the next block
+MP+branch+unchained             allowed    a branch alone
+MP+handler-entry                allowed    handler load after an interrupted block, no barrier
+MP+handler-return               allowed    handler reads y; the block goes on with its older chain
+MP+handler-return+ishld         forbidden  dmb ishld on return as well
