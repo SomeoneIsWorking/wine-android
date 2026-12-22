@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from . import reg_link
 from .config import HOST_PACKAGE, REPO, Toolchains
 
 if TYPE_CHECKING:
@@ -40,6 +41,8 @@ class Game:
     args: tuple[str, ...] = field(default=())
     host_app: str = ""  # its folder under fumarole's apps on this machine, for game-host
     process_dir: str = ""  # under C:\, the folder its game process runs from when a wrapper copies it there
+    # HKCU keys made registry links before a start, (key, target): a bug of the game's own splits its settings
+    reg_links: tuple[tuple[str, str], ...] = ()
 
 
 GAMES = {
@@ -63,6 +66,8 @@ GAMES = {
         args=("-changedir",),
         host_app="Zuma's Revenge",
         process_dir=r"ProgramData\PopCap Games\ZumasRevenge",
+        # start-up reads Hi-Res from the first key, before partner.xml moves its settings to the second
+        reg_links=((r"Software\PopCap\ZumasRevenge", r"Software\SteamPopCap\ZumasRevenge"),),
     ),
     # tests/dll-load against Zuma's Revenge's Petite-packed bass.dll; needs that game put first
     "dll-load": Game(
@@ -115,6 +120,7 @@ def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str
     lines = ["@echo off", "mkdir C:\\logs 2>nul"]
     lines += [f"set {name}={value}" for name, value in env.items()]
     lines.append('reg add "HKCU\\Software\\Wine\\Direct3D" /v renderer /d vulkan /f >nul')
+    lines += [f'C:\\{reg_link.FOLDER}\\{reg_link.EXE} "{key}" "{target}"' for key, target in game.reg_links]
     lines += [f'reg add "HKCU\\{key}" /v {value} /t REG_DWORD /d {data} /f >nul' for key, value, data in reg]
     overrides = ",".join(game.dlls)
     if renderer == "wined3d":

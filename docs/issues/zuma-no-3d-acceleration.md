@@ -118,4 +118,31 @@ should work. Read from the tablet straight after, the game still running (pid 73
 the registry holds `HiRes` 1, `PreHiRes` 0, `Pre3D` 1, `NeedsConfirmation` 1 and `PreferredWidth` -1,
 while the options screen shows 3-D Acceleration on and Hi-Res off. DXVK made a second 2800x1840
 swapchain with no pipeline errors. The start-up log line is `isHiResHardware = false`. On Fedora
-Hi-Res stays on, so what differs is the adapter check or the screen. Not traced.
+Hi-Res stays on.
+
+### Cause and fix, 2026-12-22
+
+`popcapgame1.exe` keeps Hi-Res in two registry keys. Its start-up (0x47a860) reads and saves `HiRes`
+under the key it is built with, `Software\PopCap\ZumasRevenge`, and falls back to `compat.cfg`
+`GetAppDefaultRes` when the value is missing. `properties/partner.xml`, read later, moves its settings
+to `Software\SteamPopCap\ZumasRevenge`, and the options screen (0x487710) writes `HiRes` there. The
+options then restart the game inside the same process, and that start reads the first key again. So
+the choice in the options is never read. It is a bug of the game's Steam edition, not of the tablet:
+on Fedora, where the first key held 1, turning Hi-Res off came back on
+(`scratch/game-host/hires-toggle-155640`). `NeedsConfirmation` plays no part: the game writes it and
+never reads it.
+
+Fix, in the game's own entry as decided by the coordinator on 2026-12-22: `reg_links` in
+`tools/wine_android/games.py` lists HKCU keys that become registry links (`REG_LINK`) before a start,
+and `src/reg-link` makes them. A plain key is merged into the target first and the target's values
+win. For Zuma, `Software\PopCap\ZumasRevenge` links to `Software\SteamPopCap\ZumasRevenge`.
+
+Shown on Fedora (`scratch/game-host/hires-link2-161230`): from Hi-Res off, turning it on in the
+options restarts the game with Hi-Res on, and turning it off restarts it with Hi-Res off.
+
+On the tablet Hi-Res itself works: with `HiRes` 1 in the first key the game loaded in Hi-Res and its
+options show Hi-Res and 3-D Acceleration on (`scratch/hires-tablet`, 16:05). That run set the value,
+not the link.
+
+Left: the options switch on the tablet with the link; and a new prefix choosing 3-D and Hi-Res by
+itself, for which `isHiResHardware` needs the per-app adapter of plan 0016.

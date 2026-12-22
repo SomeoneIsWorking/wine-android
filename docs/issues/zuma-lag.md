@@ -73,3 +73,13 @@ The FEX fork change is likely days, not hours.
 
 With 3-D on (issue 0015) level 1 holds 60 fps at 2800x1840, against 42 fps on the map under wined3d.
 Loading is what is left: `Resource Loading Time` 42663 ms.
+
+Hi-Res on the MatePad loads in 110146 ms (one run, 2026-12-22, `scratch/hires-tablet`), against 42663
+without it. Loading work is measured in both modes from here on.
+
+None of FEX's TSO options makes this cheaper. In FEX-2611.1 `VectorTSOEnabled` and
+`MemcpySetTSOEnabled` are off by default and only add ordering; `HalfBarrierTSOEnabled` is on by
+default, and off makes unaligned accesses unordered; `TSOAutoMigration` does not exist. What can be
+measured without a code change is `HOSTFEATURES=disablelrcpc2`, which swaps `ldapur`/`stlur` for
+`ldapr`/`stlr`: FEX already does that for Arm cores whose `ldapur` is as slow as a full acquire, and
+HiSilicon's cores (implementer 0x48, parts 0xd02 and 0xd42 on this tablet) are not in its list.

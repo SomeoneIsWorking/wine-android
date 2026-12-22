@@ -6,6 +6,7 @@ Build steps (`build all` runs them in order, all but host-d3d):
   fex          FEX's libarm64ecfex.dll and libwow64fex.dll     -> build/fex-*/install
   dxvk         the DXVK fork as Wine PE DLLs                    -> build/dxvk-pe/install
   bench        the benchmark programs (bench/)                 -> build/bench
+  reg-link     reg_link.exe, which makes a game's registry links -> build/reg-link
   stage        the tree WineActivity runs from                 -> build/stage
   apk          the host app (WineActivity, debuggable)         -> build/host-apk/winehost.apk
   host-d3d     the fork's x86 ddraw, d3d9, wined3d, their tests and tests/ddraw-front for this
@@ -62,6 +63,7 @@ from . import (
     host_d3d,
     host_game,
     profile,
+    reg_link,
     stage,
     wine,
 )
@@ -73,6 +75,7 @@ BUILD_STEPS = {
     "fex": fex.build,
     "dxvk": dxvk.build,
     "bench": bench.build,
+    "reg-link": reg_link.build,
     "stage": stage.build,
     "apk": host_apk.build,
 }
