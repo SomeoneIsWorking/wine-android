@@ -181,16 +181,33 @@ x86's order without that pair is what to look for. `ldapur` with `dmb ishst` cos
   on Windows. `tests/x87` on the tablet against a Ryzen 5700X: values agree in 2880 of 3120 blocks, and
   the 240 that differ all hold NaNs, infinities, denormals or invalid encodings. The invalid-operation
   flag differs in 408 (`x87-special-values.md`).
-- The decoding thread, sampled for the first 45 s of a Hi-Res load: 0x7F (24 bits) 4097 times, 0x27F 979
-  times. DXVK sets 24 bits when it creates the device, as Direct3D 9 does. Of the values seen in its x87
-  registers 10117 fit a float, 950 were zero, 104 fit a double and 90 needed more.
-- Snakebird's main thread is at 0x27F, and at 0x33F (64 bits) in 314 of 2583 samples.
+- Zuma's Hi-Res load, first 40 s, control word sampled on every thread: the decoding thread (14.2 s of CPU) is at
+  0x27F (53 bits) in all 2084 samples and works on floats and doubles alike; the main thread (26.2 s) is at 0x7F
+  (24 bits) in 3762 and 0x27F in 1038, nearly all floats. Direct3D 9 sets 24 bits on the thread that creates
+  the device, and DXVK does the same. x87 softfloat is 16 % of the first and 18 % of the second.
+- Snakebird's main thread is at 0x27F, and at 0x33F (64 bits) in 314 of 2583 samples. Of a run from its start to the menu, x87 softfloat is 7.5 % of the process and 31 %
+  of one worker thread.
 - So a fast path must take the precision from the control word: neither doubles nor 64 bits throughout
   gives what the game asked for.
 
 A fast path is integer arithmetic on the 64-bit significands, rounded once at the control word's precision, with
 softfloat for what is not ordinary. A later step to weigh: at 24 bits with both operands floats, the host's
 single-precision operation rounds the same, so translated code could keep such values unboxed.
+
+First version of those routines, `bench/x87` on the tablet, ns per instruction at 53 bits, each arithmetic result
+feeding the next:
+
+| | FEX `51fd25d3f` | routines |
+|---|---|---|
+| add, subtract | 20.89 | 13.86 |
+| multiply | 15.47 | 10.92 |
+| divide | 25.60 | 17.67 |
+| compare | 18.26 | 4.41 |
+| store as float / double / 32-bit integer | 10.00 / 9.60 / 8.95 | 3.28 / 3.28 / 3.64 |
+| load, multiply, add and store a float, for the four | 49.57 | 26.54 |
+
+`tests/x87` gives the same values and status words with both, in all 3120 blocks. Add and multiply fall short of the
+factor of two asked of them, so the routines are not in the fork's branch.
 
 ### Other ordered sequences on these cores
 

@@ -34,6 +34,10 @@ def build(tc: Toolchains) -> None:
                     f"-DMINGW_TRIPLE={triple}",
                     f"-DCMAKE_INSTALL_PREFIX={build_dir / 'install'}",
                     "-DCMAKE_INSTALL_LIBDIR=.",
+                    # one launcher: FEX would put its own in front of the one CMake is given
+                    "-DENABLE_CCACHE=False",
+                    "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+                    "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
                     "-DENABLE_LTO=False",
                     "-DENABLE_ASSERTIONS=False",
                     "-DENABLE_JEMALLOC_GLIBC_ALLOC=False",

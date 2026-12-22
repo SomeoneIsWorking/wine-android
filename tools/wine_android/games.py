@@ -98,6 +98,13 @@ GAMES = {
         arch="x32",
         args=("C:\\logs\\x87.txt",),
     ),
+    # bench/x87: ns per x87 instruction at each precision
+    "x87-bench": Game(
+        exe="x87_bench.exe",
+        folder="x87",
+        arch="x32",
+        args=("C:\\logs\\x87-bench.txt",),
+    ),
     "hades": Game(
         exe="Hades.exe",
         folder="Hades\\x64",
