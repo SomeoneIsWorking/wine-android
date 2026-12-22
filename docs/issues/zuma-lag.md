@@ -166,7 +166,7 @@ change can win. Only Zuma is measured; a second program is still to be.
 4. Box64. Its default leaves ordering out (`BOX64_DYNAREC_STRONGMEM=0`) and computes x87 in float or double
    (`X87DOUBLE=0`), so its default speed is bought with the same two relaxations with which FEX loads in
    28 s. `wowbox64.dll` builds with llvm-mingw and Wine takes it as the x86 CPU through
-   `HKLM\Software\Microsoft\Wow64\x86`. A fair run needs `STRONGMEM=4` and `X87DOUBLE=2`.
+   `HKLM\Software\Microsoft\Wow64\x86`. The fair run, with `STRONGMEM=4` and `X87DOUBLE=2`, is below.
 
 ### Why ordered stores are slow here
 
@@ -327,13 +327,36 @@ Reads without stores are free with `ldapr` on these cores, and the chain makes t
 miss: it would slow most programs to win a little in this one. The earlier estimate of 15 to 20 s came from
 a mix that neither missed the cache nor read back its own stores.
 
+### Box64 in place of FEX, 2026-12-22
+
+One timed Hi-Res load on the MatePad with `wowbox64.dll` (Box64 v0.4.4, built from its source) as the x86 CPU, in a copy of
+the prefix with the same Wine, DXVK and game files; the installed prefix kept FEX.
+
+| CPU | settings | Hi-Res load |
+|---|---|---|
+| FEX, as landed | default | 88.9 s |
+| Box64 | `STRONGMEM=4`, `X87DOUBLE=2` | 191.7 s |
+
+These are the settings under which Box64 keeps x86's memory order and the game's x87 precision, as FEX does. It keeps
+the order with a barrier at each load and store. Its default settings drop both and were not timed; FEX with
+both dropped loaded in 28 s.
+
+Under Box64 the game starts, signs in to Steam, turns Hi-Res on and finishes loading. Play past the loading screen
+was not tried. `tests/x87` differs from the Ryzen in 14190 of 24960 blocks against FEX's 2580:
+
+- ordinary operands differ in 3400 of 7800 blocks, FEX in none: Box64 calculates in 64-bit doubles, so 64-bit
+  precision is lost, and results rounded up, down or towards zero are wrong in about half the blocks at every precision;
+- the test took 254 s, FEX's x86-64 run of it 42 s.
+
+So Box64 is not a better way: at equal guarantees it takes 2.2 times as long and is less exact.
+
 ### Ranking
 
 | | change | can win of 107 s | size and risk |
 |---|---|---|---|
 | 1 | x87 fast paths in FEX (landed) | 21 s won | above |
 | - | loads ordered by an address dependency | 2 to 5 % of the decoder's hottest loop, a loss elsewhere | dead end, above |
-| 3 | Box64 as the x86 CPU, one timed run with ordering and precision on | unknown | a build and a stage change; a second translator to keep working |
+| - | Box64 as the x86 CPU | nothing: 2.2 times slower with ordering and precision on | rejected, above |
 | 4 | plain stores to memory only one thread uses, ordered again when another thread touches it | up to 38 s | a new mechanism across FEX's JIT and memory tracking; high risk |
 | 5 | an optimising second tier | little on this load | a compiler project |
 | - | EBP accesses, volatile metadata, `disablelrcpc2`, a finer Sleep | nothing | |
