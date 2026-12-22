@@ -49,4 +49,4 @@ The speaker's media volume was 0, which silences the mixer's own signal history,
 from the track's shared buffer: -26.8, -29.2 and -37.1 dB RMS in three reads on one track. The other was
 silent at that moment.
 
-Left: the user's ear, with the volume up.
+Left: the gap while a level loads (5188 to 6150 frames), and the user's ear with the volume up.

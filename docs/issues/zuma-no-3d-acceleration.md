@@ -1,7 +1,7 @@
 ---
 id: "0015"
 title: 'Zuma''s Revenge says 3-D acceleration and Hi-Res are not supported on the tablet'
-status: investigating
+status: resolved
 created: 2026-12-16
 ---
 
@@ -150,7 +150,16 @@ game's menu a fresh start came up in Hi-Res, with Hi-Res and 3-D Acceleration li
 (`scratch/tablet2`). It was left on.
 
 With `ReportedGpu` 1002:73df for `popcapgame1.exe` (plan 0016) the game's start-up logs
-`isHiResHardware = true` on the tablet; it was false before. Its options still ask whether to turn on
-Hi-Res although it is not recommended, so another condition of `GetAppDefaultRes` still fails.
+`isHiResHardware = true` on the tablet; it was false before. Its options still asked whether to turn on
+Hi-Res although it is not recommended.
 
-Left: that condition, and a new prefix choosing 3-D and Hi-Res by itself.
+### A new prefix, 2026-12-22
+
+The rest of `GetAppDefaultRes` wants a screen 1000 pixels high, read with `GetSystemMetrics` (0x679b06). The
+game is not DPI-aware, so at the tablet's 360 DPI it is told 746x490, as Windows would tell it. Windows'
+own override fixes that: the compatibility layer `~ HIGHDPIAWARE` for `popcapgame1.exe`, set by
+`compat_layer` in the game's entry in `games.py`.
+
+Shown on the tablet with all of `Software\SteamPopCap` set aside, as a new prefix has it: the game's
+Direct3D test passes and it chooses 3-D by itself; without the layer it chose 800x600, with it Hi-Res, both
+lit in its options, which no longer ask before turning Hi-Res on. That first Hi-Res load took 146838 ms. The user's settings were put back afterwards.

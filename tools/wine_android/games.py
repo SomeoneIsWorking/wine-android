@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 RENDERERS = ("wined3d", "dxvk")
 ACTIVITY = f"{HOST_PACKAGE}/org.winehq.wine.WineActivity"
 PREFIX = "files/prefix"
+COMPAT_LAYERS = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,8 @@ class Game:
     reg_links: tuple[tuple[str, str], ...] = ()
     # (exe, "vendor:device"): the PCI id win32u reports to a process whose own checks want a known vendor
     reported_gpu: tuple[str, str] | None = None
+    # (exe, layer): a Windows compatibility layer, such as HIGHDPIAWARE
+    compat_layer: tuple[str, str] | None = None
 
 
 GAMES = {
@@ -72,6 +75,8 @@ GAMES = {
         reg_links=((r"Software\PopCap\ZumasRevenge", r"Software\SteamPopCap\ZumasRevenge"),),
         # compat.cfg offers Hi-Res only on an NVIDIA or ATI vendor id; the id DXVK's d3d9 reports too
         reported_gpu=("popcapgame1.exe", "1002:73df"),
+        # and only on a screen 1000 pixels high, which the device's DPI scales down for an unaware process
+        compat_layer=("popcapgame1.exe", "~ HIGHDPIAWARE"),
     ),
     # tests/dll-load against Zuma's Revenge's Petite-packed bass.dll; needs that game put first
     "dll-load": Game(
@@ -128,6 +133,9 @@ def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str
     if game.reported_gpu:
         exe, gpu = game.reported_gpu
         lines.append(f'reg add "HKCU\\Software\\Wine\\AppDefaults\\{exe}\\X11 Driver" /v ReportedGpu /d {gpu} /f >nul')
+    if game.compat_layer:
+        exe, layer = game.compat_layer
+        lines.append(f'reg add "HKCU\\{COMPAT_LAYERS}" /v {exe} /d "{layer}" /f >nul')
     lines += [f'reg add "HKCU\\{key}" /v {value} /t REG_DWORD /d {data} /f >nul' for key, value, data in reg]
     overrides = ",".join(game.dlls)
     if renderer == "wined3d":
