@@ -41,6 +41,9 @@ instead of a stopgap.
 
 ## Main thread split, 2026-12-16
 
+Main thread only, in the game's software mode. In 3-D mode another thread does the loading, so these
+shares do not carry over; "The loading thread" below replaces them.
+
 `profile popcapgame1.exe` on the MatePad, DXVK fork 6d71a46f, game in its software path (`Is3D` 0),
 main thread only, 1 ms samples over the first 50 s:
 
@@ -113,6 +116,72 @@ win; one run with it loaded in 41830 ms, inside the default's 40585 to 43532.
   loads are by default; and store buffering across a `lock cmpxchg` that fails, since a failed `casal`
   has no store part to order the earlier store.
 
-`stlur` forbids all of them. The sequence would be right only with a `dmb ishld` after an unordered load
+Dead end: `stlur` forbids all of them. The sequence would be right only with a `dmb ishld` after an unordered load
 that no ordered store has followed, across blocks too, and a `dmb ish` before each `casal`. No FEX change
 is built on it.
+
+## The loading thread in Hi-Res, 2026-12-22
+
+`profile` of a Hi-Res start (`scratch/profile/hires-1222-170152`) and FEX's translated code read from the
+running process, on the MatePad:
+
+- One game thread decodes the images while the main thread draws the loading screen. Over 8.23 s of
+  loading it ran for 8.19 s with 18 context switches: it is limited by one core and never sleeps.
+- Its on-CPU samples: 80 % translated code, 17 % FEX, 3 % kernel. Almost all of FEX's part is 80-bit
+  softfloat for x87 (`extF80_add`, `extF80_sub`, conversions); saving and restoring registers around
+  those calls is most of another 5 %.
+- 38 % of its samples in translated code are on an ordered store or the three instructions after it, 9 %
+  on or right after an ordered load.
+
+Loading time in Hi-Res, ms, fresh starts, settings through `launch --env`:
+
+| FEX setting | runs |
+|---|---|
+| default | 104669 (restart in the options), 107537, 107763, 106717 |
+| `HOSTFEATURES=disablelrcpc2` | 106929 |
+| `TSOENABLED=0` | 68714, 68461 |
+| `X87REDUCEDPRECISION=1` | 69494, 69719 |
+| both of the last two | 28446 |
+
+So of about 107 s, 37 to 38 s are x87 done in software, 38 s are memory ordering, and 28 s are the rest.
+Neither switch is a fix: TSO off is unsafe for threads, and reduced precision computes in 64-bit whatever
+the game asked for (FEX issue 6130, Assassin's Creed II, is a game it broke). They bound what a correct
+change can win. Only Zuma is measured; a second program is still to be.
+
+### The questions asked
+
+1. Leaving ordering out where it is not needed. Accesses through EBP carry 0.1 % of the samples at
+   ordered stores in this thread: its frames are ESP-based and already exempt, and the stores that cost go
+   to image buffers. Nothing to win here. `VolatileMetadata` (on by default) reads the volatile-access table
+   that Microsoft's linker can put in a PE file's load configuration, of either width; it does nothing for a
+   module without one. `ExtendedVolatileMetadata` turns ordering off for modules named by hand, which is a
+   per-game path.
+2. Quality of the translated code. The hottest loop is the wavelet step of a JPEG 2000 decoder with 16-bit
+   loads and stores. FEX makes 201 ARM instructions of one pass, 52 of them `nop` kept for back-patching,
+   with one flag save and no spills. About 110 x86 instructions are behind it, estimated from the
+   ARM code. The loop waits at its stores. An optimising second tier would have little to remove; it is a
+   compiler project of many thousand lines.
+3. The 18 % sleep is the main thread between frames of the loading screen, while the loading thread runs
+   without a pause. A finer timer would not shorten the load.
+4. Box64. Its default leaves ordering out (`BOX64_DYNAREC_STRONGMEM=0`) and computes x87 in float or double
+   (`X87DOUBLE=0`), so its default speed is bought with the same two relaxations with which FEX loads in
+   28 s. `wowbox64.dll` builds with llvm-mingw and Wine takes it as the x86 CPU through
+   `HKLM\Software\Microsoft\Wow64\x86`. A fair run needs `STRONGMEM=4` and `X87DOUBLE=2`.
+
+### Why ordered stores are slow here
+
+From `bench/memory-order` on the HiSilicon cores (cpu 7, ns per access, mixed): `ldapur` with a plain store
+0.55, a plain load with `stlur` 0.94, `ldapur` with `stlur` 2.67. An ordered load is free by itself but waits
+for earlier ordered stores to drain, which the architecture does not ask of `ldapr`. A sequence that keeps
+x86's order without that pair is what to look for. `ldapur` with `dmb ishst` costs 2.19 and is unsound.
+
+### Ranking
+
+| | change | can win of 107 s | size and risk |
+|---|---|---|---|
+| 1 | x87 fast paths in FEX: conversions, add, subtract and multiply on ordinary 80-bit values done inline, softfloat for the rest | up to 37 s | a few hundred lines in the dispatcher; results must equal softfloat's bit for bit, which a random and edge-case comparison can show |
+| 2 | another ordered load/store sequence for these cores | up to 38 s, unknown until one is found | small in code, each candidate through the bench and the memory model first |
+| 3 | Box64 as the x86 CPU, one timed run with ordering and precision on | unknown | a build and a stage change; a second translator to keep working |
+| 4 | plain stores to memory only one thread uses, ordered again when another thread touches it | up to 38 s | a new mechanism across FEX's JIT and memory tracking; high risk |
+| 5 | an optimising second tier | little on this load | a compiler project |
+| - | EBP accesses, volatile metadata, `disablelrcpc2`, a finer Sleep | nothing | |
