@@ -110,3 +110,12 @@ the software path under DXVK. In level 1 SurfaceFlinger counted 914 frames in 15
 
 Left: Hi-Res (`isHiResHardware` is still false; the Hi-Res question was not opened), and a new
 prefix choosing 3-D by itself, since this one had `Is3D` 0 saved from the wined3d runs.
+
+## Hi-Res does not stay on, 2026-12-22
+
+Reported by the user on the MatePad, in 3-D mode: turning Hi-Res on is undone by the game, and it
+should work. Read from the tablet straight after, the game still running (pid 7370, no relaunch):
+the registry holds `HiRes` 1, `PreHiRes` 0, `Pre3D` 1, `NeedsConfirmation` 1 and `PreferredWidth` -1,
+while the options screen shows 3-D Acceleration on and Hi-Res off. DXVK made a second 2800x1840
+swapchain with no pipeline errors. The start-up log line is `isHiResHardware = false`. On Fedora
+Hi-Res stays on, so what differs is the adapter check or the screen. Not traced.
