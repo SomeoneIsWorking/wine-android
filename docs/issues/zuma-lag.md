@@ -83,3 +83,9 @@ default, and off makes unaligned accesses unordered; `TSOAutoMigration` does not
 measured without a code change is `HOSTFEATURES=disablelrcpc2`, which swaps `ldapur`/`stlur` for
 `ldapr`/`stlr`: FEX already does that for Arm cores whose `ldapur` is as slow as a full acquire, and
 HiSilicon's cores (implementer 0x48, parts 0xd02 and 0xd42 on this tablet) are not in its list.
+
+## Wider than the barrier, 2026-12-22
+
+The user, on 2026-12-22 (relayed), doubts FEX as it is used here and expects a better way to load games
+to exist. The loading work therefore covers more than a cheaper memory barrier, still with a general
+fix and no per-game path. TSO off bounds what ordering can win at about 30 %.
