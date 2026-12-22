@@ -268,7 +268,7 @@ floats or doubles in the same block, and how many blocks box at their end. If fe
 `swpl` 3.65 / 4.91 / 4.20, with `stllr` 2.67 / 3.46 / 3.39; a plain load whose result the next address depends
 on, with `stlur`, 1.81 / 2.01 / 3.48. Only the last is faster, on the big and middle cores.
 
-### Ordering loads by an address dependency: the memory model's answer, nothing built
+### Ordering loads by an address dependency: sound, but a dead end
 
 Each guest load is a plain `ldr` whose address includes `eor c, r, r` of the previous load's result; `c` is one
 fixed register, the chain. Every ordered store stays `stlr`/`stlur`. The tests and verdicts are in
@@ -294,23 +294,45 @@ What the JIT would have to do, each rule with the test that breaks without it:
 
 An unordered load followed by an ordered one stays unordered, as today (`MP+rel+vector-first-today`).
 
-Not settled by the model:
+#### Measured, 2026-12-22
 
-- Speed on real loads. The bench hits the L1 cache only. A dependent load cannot start before the previous one
-  returns, so cache misses that overlap today would queue. A bench with misses and pointer-free array
-  walks comes before any JIT code.
-- The A510 gains nothing (3.48 against 3.40).
-- The chain takes a register. The 32-bit JIT has 14 for allocation, x86-64 has 7 and ARM64EC 6.
+The hottest loop of the decoder is one wavelet pass, 38 % of the thread's samples in translated code. It was
+replayed outside Wine from the code FEX made of it, on the MatePad, changing only its ordered loads and stores.
+Median ns per pass, rows walking through 64 MB; with everything in L1 the figures are within 1 %:
 
-On the bench's mix the cost above plain accesses falls by 41 % on cpu 7 and 53 % on cpu 4. Of the 38 s in row 2 that is
-at most 15 to 20 s, before the queueing of misses.
+| core | no ordering | `ldapur`/`stlur` (FEX's) | chain/`stlur` | gain | plain `ldr`/`stlur`, unsound | `ldapur`/plain store, unsound |
+|---|---|---|---|---|---|---|
+| big (cpu 7) | 16.5 | 158.6 | 155.5 | 2 % | 133.5 | 20.6 |
+| middle (cpu 4) | 20.8 | 204.9 | 195.5 | 5 % | 171.8 | 24.7 |
+| A510 (cpu 0) | 98.9 | 252.5 | 222.0 | 12 % | 209.1 | 122.5 |
+
+The decoder thread ran on the big cores for 56 % of its samples and on the middle ones for the rest, never on an
+A510. So its gain is 2 to 5 %, under the 10 % asked for, and no JIT design follows.
+
+The column with plain loads is the limit of any scheme that changes the loads only: 16 % on the big and middle cores.
+The loop reads back what it has just stored, and the cost is in `stlur`. Only a cheaper ordered store could
+win the 38 s, and none of `stlr`, `stllr`, `swpl` or a barrier is one.
+
+`bench/memory-order/misses.cpp` has the general cases, ns per element on cpu 7 as none / `ldapr` / chain:
+
+| pattern | 16 KB | 64 MB |
+|---|---|---|
+| pointer chase | 3.2 / 3.5 / 3.1 | 118.5 / 118.7 / 118.9 |
+| streaming read | 0.59 / 0.59 / 2.41 | 0.58 / 0.58 / 2.44 |
+| scattered reads | 1.6 / 1.6 / 6.1 | 15.5 / 15.5 / 120.7 |
+| wavelet, rows | 1.1 / 7.7 / 7.0 | 1.1 / 8.0 / 7.3 |
+| wavelet, columns | 1.1 / 7.8 / 8.7 | 10.4 / 10.5 / 13.7 |
+
+Reads without stores are free with `ldapr` on these cores, and the chain makes them 4 times slower, 8 times when they
+miss: it would slow most programs to win a little in this one. The earlier estimate of 15 to 20 s came from
+a mix that neither missed the cache nor read back its own stores.
 
 ### Ranking
 
 | | change | can win of 107 s | size and risk |
 |---|---|---|---|
 | 1 | x87 fast paths in FEX (landed) | 21 s won | above |
-| 2 | loads ordered by an address dependency, `stlur` kept | at most 15 to 20 s, less where loads miss the cache | right by the memory model with the seven rules above; every exit from the JIT and every handler is touched; a bench with cache misses first |
+| - | loads ordered by an address dependency | 2 to 5 % of the decoder's hottest loop, a loss elsewhere | dead end, above |
 | 3 | Box64 as the x86 CPU, one timed run with ordering and precision on | unknown | a build and a stage change; a second translator to keep working |
 | 4 | plain stores to memory only one thread uses, ordered again when another thread touches it | up to 38 s | a new mechanism across FEX's JIT and memory tracking; high risk |
 | 5 | an optimising second tier | little on this load | a compiler project |
