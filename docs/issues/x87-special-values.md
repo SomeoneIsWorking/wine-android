@@ -7,15 +7,18 @@ created: 2026-12-22
 
 # x87 results on special values and status flags differ from a processor
 
-`tests/x87` on the MatePad under FEX (fork `51fd25d3f`) against the same program on a Ryzen 5700X, 3120 blocks of
-an operation, a class of operands and a control word, 2000 cases each, compared with `x87-compare`:
+`tests/x87` on the MatePad under FEX against the same program on a Ryzen 5700X, compared with `x87-compare`: 24960 blocks
+of an operation, a class of operands, a control word and an MXCSR, 12000 cases each. The same with and without the
+dispatcher's x87 routines.
 
-- Values: 240 blocks differ, 20 operations at all 12 control words, all in the class `special`, which mixes
-  NaNs, infinities, denormals, pseudo-denormals, unnormals and pseudo-NaNs. Every other class agrees.
-- Invalid-operation flag: 408 blocks differ: `special`, loads of floats and doubles made of random bits, and
-  16-bit integer stores in the class `ties`.
-- Status word as a whole: 2292 blocks differ. FEX keeps only the invalid flag of the exceptions; a
+- Values: 2580 blocks differ. Operands with a missing leading bit (unnormals, pseudo-infinities, pseudo-NaNs) differ in
+  20 operations; denormals only in add and subtract; the class `special` mixes these in. Zeros, infinities, NaNs of any
+  payload and every ordinary class agree.
+- Invalid-operation flag: 4440 blocks differ: loads of floats and doubles made of random bits in nearly every class,
+  compares of NaNs, 16-bit integer stores in the class `ties`, and the operands with a missing leading bit.
+- Status word as a whole: 19385 blocks differ. FEX keeps only the invalid flag of the exceptions; a
   processor also reports inexact, underflow, overflow, denormal and the rounding direction in C1.
 
-No program is known to suffer. Left: split the `special` blocks by kind of operand (`x87.exe OUT OP CLASS CW` prints
-every case) and look at the 16-bit stores.
+No program is known to suffer. Left: the cause of each of the four kinds (`x87.exe OUT OP CLASS CW MXCSR` prints every
+case). Programs do not make operands with a missing leading bit by arithmetic, so the denormal sums and the flags
+come first.

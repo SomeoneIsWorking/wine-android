@@ -60,9 +60,9 @@ static double best(void (*kernel)(void)) {
     return lowest;
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
     static const struct {
-        const char *name;
+        const char* name;
         void (*run)(void);
     } kKernels[] = {
         {"add/sub", addSubtract},
@@ -77,11 +77,11 @@ int main(int argc, char **argv) {
         {"load, mul, add, store f32", blendFloat},
     };
     static const struct {
-        const char *name;
+        const char* name;
         uint16_t word;
     } kWords[] = {{"24", 0x07F}, {"53", 0x27F}, {"64", 0x37F}};
 
-    FILE *out = argc == 2 ? fopen(argv[1], "w") : NULL;
+    FILE* out = argc == 2 ? fopen(argv[1], "w") : NULL;
     if (!out) {
         fputs("x87_bench.exe OUT\n", stderr);
         return 2;

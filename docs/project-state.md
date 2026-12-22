@@ -90,6 +90,8 @@ The FEX fork (`SomeoneIsWorking/FEX`, branch `android`, on FEX-2611.1) adds:
 
 - `OpcodeDispatcher: Write DF through to the context.` State rebuilt mid-block for an inline
   self-modifying-code fault read a stale direction flag, so a backward `rep stosb` filled forward.
+- `Dispatcher: x87 arithmetic on ordinary values without softfloat.` Bit for bit the same results
+  (`tests/x87`); Zuma's Hi-Res load on the MatePad goes from about 108 to 87 s (`docs/issues/zuma-lag.md`).
 
 ## Building
 
