@@ -182,7 +182,7 @@ def measure(device: Device, name: str, renderer: str, label: str) -> Path:
     device.wake()
     device.shell("dumpsys SurfaceFlinger --timestats -disable -clear -enable")
     try:
-        games.launch(device, name, renderer, None, {})
+        games.launch(device, name, renderer, None, {}, [])
         cpu = _cpu(DeviceProbe(device, marker), exe)
         timestats = device.query("dumpsys SurfaceFlinger --timestats -dump")
         out = games.collect(device, name, label)

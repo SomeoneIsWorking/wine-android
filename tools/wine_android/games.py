@@ -111,10 +111,11 @@ def launch_command(game: Game) -> list[str]:
     return ["C:\\fumarole\\fumarole-launch.exe", f"C:\\{game.folder}\\{game.exe}", *game.args]
 
 
-def winestart(game: Game, renderer: str, env: dict[str, str]) -> str:
+def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str]]) -> str:
     lines = ["@echo off", "mkdir C:\\logs 2>nul"]
     lines += [f"set {name}={value}" for name, value in env.items()]
     lines.append('reg add "HKCU\\Software\\Wine\\Direct3D" /v renderer /d vulkan /f >nul')
+    lines += [f'reg add "HKCU\\{key}" /v {value} /t REG_DWORD /d {data} /f >nul' for key, value, data in reg]
     overrides = ",".join(game.dlls)
     if renderer == "wined3d":
         if overrides:
@@ -168,10 +169,10 @@ def put(device: Device, source: Path, folder: str) -> None:
 
 
 def launch(device: Device, name: str, renderer: str, winedebug: str | None,
-           env: dict[str, str]) -> None:
+           env: dict[str, str], reg: list[list[str]]) -> None:
     game = GAMES[name]
     device.shell(f"am force-stop {HOST_PACKAGE}")
-    device.write_file(f"{PREFIX}/drive_c/winestart.cmd", winestart(game, renderer, env).encode())
+    device.write_file(f"{PREFIX}/drive_c/winestart.cmd", winestart(game, renderer, env, reg).encode())
     if winedebug:
         device.write_file("files/winedebug", winedebug.encode() + b"\n")
     else:

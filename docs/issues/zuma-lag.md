@@ -68,3 +68,8 @@ Candidates are FEX's existing TSO options measured one at a time (`TSOAutoMigrat
 `MemcpySetTSO`, `VectorTSO`, `HalfBarrierTSO` against the device's LRCPC2), then a codegen change in
 the FEX fork if none fits; each proven on Zuma and Snakebird twice per side against the spread.
 The FEX fork change is likely days, not hours.
+
+## Play in 3-D mode, 2026-12-22
+
+With 3-D on (issue 0015) level 1 holds 60 fps at 2800x1840, against 42 fps on the map under wined3d.
+Loading is what is left: `Resource Loading Time` 42663 ms.

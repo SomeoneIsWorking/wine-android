@@ -100,7 +100,13 @@ The game's window landed at 213x160 under DXVK (DPI-aware process, 360 system DP
 cb9aa51c4d6 runs an application-set mode at the setter's DPI, and the window is now 800x600 and
 fills the screen. The screen still shows white during and after the load.
 
-Not yet checked: the tablet prefix still holds `Is3D` 0 and an empty Test3D `FailureReason` from an
-earlier run, so these runs drew through the game's software path, and the Hi-Res question was not
-reached. Next: one tablet run with `Is3D` 1 (or the prefix's Test3D key cleared) to see the 3-D
-path draw a frame and whether the Hi-Res question appears; then trace the white screen if it stays.
+## 3-D mode on the tablet, 2026-12-22
+
+`launch zumas-revenge dxvk --reg 'Software\SteamPopCap\ZumasRevenge' Is3D 1` on the MatePad
+(BKY-W09), Wine fork cb9aa51c4d6, DXVK fork 6d71a46f: the game takes a 2800x1840 swapchain, and the
+title, main menu, map and level 1 of Adventure draw right. The black and white screens belonged to
+the software path under DXVK. In level 1 SurfaceFlinger counted 914 frames in 15 s, 911 of 914 at
+16 ms, none missed; the main thread used 70 % of a core.
+
+Left: Hi-Res (`isHiResHardware` is still false; the Hi-Res question was not opened), and a new
+prefix choosing 3-D by itself, since this one had `Is3D` 0 saved from the wined3d runs.
