@@ -175,6 +175,30 @@ From `bench/memory-order` on the HiSilicon cores (cpu 7, ns per access, mixed): 
 for earlier ordered stores to drain, which the architecture does not ask of `ldapr`. A sequence that keeps
 x86's order without that pair is what to look for. `ldapur` with `dmb ishst` costs 2.19 and is unsound.
 
+### x87 precision in use, and whether FEX keeps it
+
+- FEX's softfloat follows the control word's precision and rounding. Threads start at 0x27F (53 bits), as
+  on Windows. `tests/x87` on the tablet against a Ryzen 5700X: values agree in 2880 of 3120 blocks, and
+  the 240 that differ all hold NaNs, infinities, denormals or invalid encodings. The invalid-operation
+  flag differs in 408 (`x87-special-values.md`).
+- The decoding thread, sampled for the first 45 s of a Hi-Res load: 0x7F (24 bits) 4097 times, 0x27F 979
+  times. DXVK sets 24 bits when it creates the device, as Direct3D 9 does. Of the values seen in its x87
+  registers 10117 fit a float, 950 were zero, 104 fit a double and 90 needed more.
+- Snakebird's main thread is at 0x27F, and at 0x33F (64 bits) in 314 of 2583 samples.
+- So a fast path must take the precision from the control word: neither doubles nor 64 bits throughout
+  gives what the game asked for.
+
+A fast path is integer arithmetic on the 64-bit significands, rounded once at the control word's precision, with
+softfloat for what is not ordinary. A later step to weigh: at 24 bits with both operands floats, the host's
+single-precision operation rounds the same, so translated code could keep such values unboxed.
+
+### Other ordered sequences on these cores
+
+`bench/memory-order`, mixed, ns per access on cpu 7 / 4 / 0: `ldapur` with `stlur` 2.68 / 3.47 / 3.40, with
+`swpl` 3.65 / 4.91 / 4.20, with `stllr` 2.67 / 3.46 / 3.39; a plain load whose result the next address depends
+on, with `stlur`, 1.81 / 2.01 / 3.48. Only the last is faster, on the big and middle cores. Its order is not yet
+checked against the memory model.
+
 ### Ranking
 
 | | change | can win of 107 s | size and risk |

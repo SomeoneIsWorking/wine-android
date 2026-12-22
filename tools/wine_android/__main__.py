@@ -35,6 +35,8 @@ Host commands:
                           tests/ddraw-front with a screenshot, then Wine's ddraw and d3d9 tests,
                           under this machine's Wine with the host-d3d modules, in a virtual
                           desktop window -> scratch/d3d-host/LABEL-<time>/
+  x87-compare REFERENCE OTHER
+                          names the operations whose results differ between two outputs of tests/x87
   game-host GAME LABEL [--renderer R] [--reg KEY VALUE DWORD]... [--seconds S] [--interval I]
             [--winedebug D] [--click T X Y]... [--key T NAME]... [--d3d D]
                           a Steam game from fumarole's apps under this machine's Wine, in its own
@@ -50,6 +52,7 @@ and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, XDG_DATA_HOME (f
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from . import (
@@ -66,6 +69,7 @@ from . import (
     reg_link,
     stage,
     wine,
+    x87,
 )
 from .config import Toolchains
 
@@ -141,6 +145,9 @@ def main() -> None:
                            help="who draws: this Wine, the fork's wined3d (build host-d3d) or DXVK (build dxvk)")
     game_host.add_argument("--key", nargs=2, action="append", default=[], metavar=("T", "NAME"),
                            help="an xdotool key name pressed T seconds in")
+    x87_files = commands.add_parser("x87-compare", help="compare two outputs of tests/x87")
+    x87_files.add_argument("reference", type=Path, help="the output on real hardware")
+    x87_files.add_argument("other", type=Path, help="the emulator's output")
     host_check = commands.add_parser("check", help="build and run a host check of fork code")
     host_check.add_argument("name", choices=checks.CHECKS)
     args = parser.parse_args()
@@ -172,6 +179,9 @@ def main() -> None:
         bench.sample(target, args.exe, args.label, args.seconds)
     elif args.command == "profile":
         profile.profile(target, tc, args.exe, args.label, args.seconds)
+    elif args.command == "x87-compare":
+        if not x87.compare(args.reference, args.other):
+            sys.exit(1)
     elif args.command == "check":
         checks.check(args.name)
     elif args.command == "game-host":

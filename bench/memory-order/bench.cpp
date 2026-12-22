@@ -38,6 +38,11 @@ double nowNs() {
 #define STLUR(o) "eor w10, w10, w10, lsl #1\n nop\n stlur w10, [x9, #" #o "]\n"
 #define DMB_STR(o) "eor w10, w10, w10, lsl #1\n dmb ish\n str w10, [x9, #" #o "]\n"
 #define DMBST_STR(o) "eor w10, w10, w10, lsl #1\n dmb ishst\n str w10, [x9, #" #o "]\n"
+#define SWPL(o) "eor w10, w10, w10, lsl #1\n add x11, x9, #" #o "\n swpl w10, w13, [x11]\n"
+#define STLLR(o) "eor w10, w10, w10, lsl #1\n add x11, x9, #" #o "\n stllr w10, [x11]\n"
+// A load ordered after the previous one by a false address dependency on its result, kept in x12.
+#define LDR_DEP(o)                                                                                 \
+    "eor x12, x12, x12\n add x11, x9, x12\n ldr w12, [x11, #" #o "]\n add w10, w10, w12\n"
 
 #define LOADS(L) L(0) L(68) L(136) L(204) L(16) L(84) L(152) L(220)
 #define STORES(S) S(0) S(68) S(136) S(204) S(16) S(84) S(152) S(220)
@@ -48,7 +53,7 @@ double nowNs() {
          asm volatile("mov x9, %1\n mov w10, #1\n 1:\n" body "subs %w0, %w0, #1\n b.ne 1b\n"       \
                       : "+r"(loops)                                                                \
                       : "r"(buffer.data())                                                         \
-                      : "x9", "x10", "x11", "x12", "cc", "memory");                                \
+                      : "x9", "x10", "x11", "x12", "x13", "cc", "memory");                         \
      }}
 
 struct Sequence {
@@ -74,6 +79,9 @@ constexpr std::array kSequences{
     Sequence SEQUENCE("mixed ldapur/str", MIXED(LDAPUR, STR)),
     Sequence SEQUENCE("mixed ldr/stlur", MIXED(LDR, STLUR)),
     Sequence SEQUENCE("mixed ldapur/dmb ishst+str", MIXED(LDAPUR, DMBST_STR)),
+    Sequence SEQUENCE("mixed ldapur/swpl", MIXED(LDAPUR, SWPL)),
+    Sequence SEQUENCE("mixed ldapur/stllr", MIXED(LDAPUR, STLLR)),
+    Sequence SEQUENCE("mixed dependent ldr/stlur", MIXED(LDR_DEP, STLUR)),
     Sequence SEQUENCE("mixed ldar/stlr", MIXED(LDAR, STLR)),
     Sequence SEQUENCE("mixed barriers", MIXED(LDR_DMB, DMB_STR)),
 };

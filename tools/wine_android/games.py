@@ -91,6 +91,13 @@ GAMES = {
         arch="x32",
         args=("C:\\logs\\rwx-protect.txt",),
     ),
+    # tests/x87: hashes of x87 results, to compare with a run on real hardware (x87-compare)
+    "x87": Game(
+        exe="x87.exe",
+        folder="x87",
+        arch="x32",
+        args=("C:\\logs\\x87.txt",),
+    ),
     "hades": Game(
         exe="Hades.exe",
         folder="Hades\\x64",
