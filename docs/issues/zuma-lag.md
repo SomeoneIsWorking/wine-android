@@ -89,3 +89,30 @@ HiSilicon's cores (implementer 0x48, parts 0xd02 and 0xd42 on this tablet) are n
 The user, on 2026-12-22 (relayed), doubts FEX as it is used here and expects a better way to load games
 to exist. The loading work therefore covers more than a cheaper memory barrier, still with a general
 fix and no per-game path. TSO off bounds what ordering can win at about 30 %.
+
+### What ordering costs, instruction by instruction
+
+`bench/memory-order` on the MatePad, ns per access for five loads and three stores mixed:
+
+| core | plain | `ldapur`/`stlur` (FEX's) | `ldapr`/`stlr` |
+|---|---|---|---|
+| A510 (cpu 0) | 1.24 | 3.36 | 3.28 |
+| HiSilicon (cpu 4) | 0.72 | 3.47 | 3.45 |
+| HiSilicon (cpu 7) | 0.55 | 2.67 | 2.67 |
+
+On the HiSilicon cores an ordered load alone costs the same as a plain one; the stores are the cost, about
+5.7 ns each in the mix. `ldapur` and `ldapr` are equal, so `HOSTFEATURES=disablelrcpc2` has nothing to
+win; one run with it loaded in 41830 ms, inside the default's 40585 to 43532.
+
+`dmb ishst` with a plain store in place of `stlur` keeps store-store order only. Arm's own model
+(`aarch64.cat` in herd7, `tests/memory-order`) says with it:
+
+- forbidden, as on x86: message passing, 2+2W, S, WRC and IRIW, load buffering when the loads are
+  `ldapr`, and store buffering across a locked exchange;
+- allowed, which x86 forbids: load buffering when the load before the store is unordered, as FEX's vector
+  loads are by default; and store buffering across a `lock cmpxchg` that fails, since a failed `casal`
+  has no store part to order the earlier store.
+
+`stlur` forbids all of them. The sequence would be right only with a `dmb ishld` after an unordered load
+that no ordered store has followed, across blocks too, and a `dmb ish` before each `casal`. No FEX change
+is built on it.

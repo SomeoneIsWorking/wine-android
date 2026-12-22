@@ -54,8 +54,14 @@ card get one reported through a list, so Zuma's Revenge stops asking about Hi-Re
 Redirected on 2026-12-16 (relayed): the list lives in Wine's display device on Android, as a per-app
 setting under Wine's `AppDefaults` registry, read where win32u fills `DeviceID`
 (`dlls/win32u/sysparams.c`, from the GPU's PCI id); no hardcoded table, and only built if the
-question still appears with 3-D on. Not checked yet: the tablet runs so far drew through the
-software path (`docs/issues/zuma-no-3d-acceleration.md`).
+question still appears with 3-D on. The start-up check needs it with 3-D on as well: it reads
+the vendor from `EnumDisplayDevices` before Direct3D is up.
+
+Built on 2026-12-22: win32u reads the string value `ReportedGpu` ("vendor:device" in hexadecimal) from
+`HKCU\Software\Wine\AppDefaults\<exe>\X11 Driver`, as its other per-app settings, and
+`NtUserEnumDisplayDevices` returns that id and its name. `reported_gpu` in a game's entry in `games.py`
+sets it before a start. On the tablet the game's check now passes
+(`docs/issues/zuma-no-3d-acceleration.md`).
 
 ## Proof
 

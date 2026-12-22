@@ -1,0 +1,12 @@
+AArch64 MP+st
+"store-store"
+{
+0:X0=x; 0:X1=y; 0:X2=z; 0:X6=w; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X6=w; 1:X9=1;
+}
+ P0                     | P1                     ;
+ DMB ISHST              | LDAPR W3,[X1]          ;
+ STR W9,[X0]            | LDAPR W4,[X0]          ;
+ DMB ISHST              |                        ;
+ STR W9,[X1]            |                        ;
+exists (1:X3=1 /\ 1:X4=0)

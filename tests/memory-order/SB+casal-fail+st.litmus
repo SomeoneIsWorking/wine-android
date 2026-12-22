@@ -1,0 +1,13 @@
+AArch64 SB+casal-fail+st
+"lock cmpxchg that fails, between store and load"
+{
+0:X0=x; 0:X1=y; 0:X2=z; 0:X6=w; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X6=w; 1:X9=1;
+}
+ P0                     | P1                     ;
+ MOV W5,#7              | MOV W5,#7              ;
+ DMB ISHST              | DMB ISHST              ;
+ STR W9,[X0]            | STR W9,[X1]            ;
+ CASAL W5,W9,[X2]       | CASAL W5,W9,[X6]       ;
+ LDAPR W3,[X1]          | LDAPR W3,[X0]          ;
+exists (0:X3=0 /\ 1:X3=0)

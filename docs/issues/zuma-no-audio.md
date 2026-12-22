@@ -31,3 +31,22 @@ never plays, and DirectSound never adds more. Hades queues enough to fill it.
 Fix: the driver fills the rest of the device's buffer with silence ahead of the client's frames
 when the device has not started, and again when its read position has stood still for a buffer's
 length, which is a track Android disabled after an underrun.
+
+That alone left AudioFlinger's underrun counter climbing (4608 to 6144 frames between two dumps).
+DirectSound keeps 1536 frames queued and the mixer takes 960 every 20 ms, so 576 are left. The
+driver's 10 ms timer pass that saw the drop only woke DirectSound, and the refill waited for the pass
+after it. Fix: `aaudio_release_render_buffer` hands the client's frames to the device at once. It adds
+no latency: the standing queue stays the client's 1536 frames.
+
+## Shown on the tablet, 2026-12-22
+
+MatePad (BKY-W09), Wine fork 27b98c07f69, level 1 of Adventure, nine dumps over 33 s of play: both
+tracks stay active, their server positions advance and their underrun counters stand still at 3264 and
+6150 frames. The second had moved from 5188 to 6150 while the level loaded, one mixer period, so a
+stall longer than the 32 ms queue can still be heard as a gap there.
+
+The speaker's media volume was 0, which silences the mixer's own signal history, so the signal was read
+from the track's shared buffer: -26.8, -29.2 and -37.1 dB RMS in three reads on one track. The other was
+silent at that moment.
+
+Left: the user's ear, with the volume up.

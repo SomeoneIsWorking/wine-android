@@ -1,0 +1,12 @@
+AArch64 2+2W+st
+{
+0:X0=x; 0:X1=y; 0:X2=z; 0:X6=w; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X6=w; 1:X9=1;
+}
+ P0                     | P1                     ;
+ MOV W8,#2              | MOV W8,#2              ;
+ DMB ISHST              | DMB ISHST              ;
+ STR W8,[X0]            | STR W8,[X1]            ;
+ DMB ISHST              | DMB ISHST              ;
+ STR W9,[X1]            | STR W9,[X0]            ;
+exists (x=2 /\ y=2)

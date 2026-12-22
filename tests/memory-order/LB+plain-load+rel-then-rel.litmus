@@ -1,0 +1,11 @@
+AArch64 LB+plain-load+rel-then-rel
+"unordered load, stlr z, then the store"
+{
+0:X0=x; 0:X1=y; 0:X2=z; 0:X6=w; 0:X9=1;
+1:X0=x; 1:X1=y; 1:X2=z; 1:X6=w; 1:X9=1;
+}
+ P0                     | P1                     ;
+ LDR W3,[X0]            | LDAPR W3,[X1]          ;
+ STLR W9,[X2]           | STLR W9,[X0]           ;
+ STLR W9,[X1]           |                        ;
+exists (0:X3=1 /\ 1:X3=1)

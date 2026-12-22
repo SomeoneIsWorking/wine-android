@@ -144,5 +144,13 @@ On the tablet Hi-Res itself works: with `HiRes` 1 in the first key the game load
 options show Hi-Res and 3-D Acceleration on (`scratch/hires-tablet`, 16:05). That run set the value,
 not the link.
 
-Left: the options switch on the tablet with the link; and a new prefix choosing 3-D and Hi-Res by
-itself, for which `isHiResHardware` needs the per-app adapter of plan 0016.
+The link on the tablet, 2026-12-22: turning Hi-Res off in the options restarted the game without it, and
+it stayed off after a fresh start. Turning it on restarted the game in Hi-Res, and after quitting from the
+game's menu a fresh start came up in Hi-Res, with Hi-Res and 3-D Acceleration lit in the options
+(`scratch/tablet2`). It was left on.
+
+With `ReportedGpu` 1002:73df for `popcapgame1.exe` (plan 0016) the game's start-up logs
+`isHiResHardware = true` on the tablet; it was false before. Its options still ask whether to turn on
+Hi-Res although it is not recommended, so another condition of `GetAppDefaultRes` still fails.
+
+Left: that condition, and a new prefix choosing 3-D and Hi-Res by itself.
