@@ -10,10 +10,10 @@ Built with AI assistance (Claude and other LLMs).
 
 ## Layout
 
-- `third_party/wine`: our Wine fork (`SomeoneIsWorking/wine`, branch `android`): 11.22 with the Android fixes in `docs/project-state.md`.
-- `third_party/fex`: our FEX fork (`SomeoneIsWorking/FEX`, branch `android`), FEX-2611.1 with the fixes in
+- `third_party/wine`: the Wine fork (`SomeoneIsWorking/wine`, branch `android`): 11.22 with the Android fixes in `docs/project-state.md`.
+- `third_party/fex`: the FEX fork (`SomeoneIsWorking/FEX`, branch `android`), FEX-2611.1 with the fixes in
   `docs/project-state.md`.
-- `third_party/dxvk`: our fork of current DXVK (`SomeoneIsWorking/dxvk`, branch `android`, zlib),
+- `third_party/dxvk`: a fork of current DXVK (`SomeoneIsWorking/dxvk`, branch `android`, zlib),
   which translates the Vulkan features phone drivers lack (`docs/plans/dxvk-feature-fallbacks.md`).
 - `tools/wine_android`: builds Wine, FEX's DLLs, the DXVK fork's PE DLLs and the
   host app, installs them on a device and starts games there (`uv run --frozen python -m
@@ -48,3 +48,8 @@ Built with AI assistance (Claude and other LLMs).
   a device's Vulkan driver without Wine.
 - `tests/vk-interface`: a plain Vulkan program that checks stage interfaces and `gl_DrawID` on a
   device's driver, as DXVK's built-in GLSL shaders use them.
+
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE). Wine (LGPL-2.1-or-later), FEX (MIT) and DXVK (zlib)
+are submodules under their own licences.
