@@ -8,7 +8,7 @@ created: 2026-12-23
 # DirectDraw games drawn by the GPU, in Hi-Res, at the tablet's resolution
 
 Goal set by the user on 2026-12-23, for the MatePad BKY-W09, next after Hades
-(`docs/plans/hades-1080p120.md`): games of the DirectDraw era, such as Zuma Deluxe and Zuma's
+(`docs/plans/hades-1080p60.md`): games of the DirectDraw era, such as Zuma Deluxe and Zuma's
 Revenge, render in hardware, with their high-resolution graphics, and reach the screen at a high
 output resolution.
 
