@@ -22,7 +22,7 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
 | TLS (Schannel through GnuTLS) | verified on the MatePad: fumarole's steamclient connects to a Steam CM over TLS and signs in; root certificates come from `/etc/security/cacerts` |
 | Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet; on 2026-12-16 with fumarole 44bbffc Snakebird still signs in (21 interfaces served, its stats read) and shows its menu; Zuma's Revenge's Petite-packed `bass.dll` loads under default FEX settings since the FEX fork keeps DF in the context and wow64 stores `VirtualProtect`'s old protection from the PE side (`docs/issues/zuma-petite-smc.md`), and the game then signs in through `SteamClient008` and reads its stats, but showed no window: wined3d's Vulkan renderer dropped windowed DirectDraw's front-buffer updates. Since 2026-12-16 the fork shows them, with its colour fills, and Zuma plays on the MatePad scaled to the screen with the pointer where it is touched (`docs/issues/zuma-no-window.md`, `zuma-small-window.md`, `zuma-pointer-offset.md`); open: low frame rate while loading (`zuma-lag.md`) and 3-D acceleration and Hi-Res reported unsupported (`zuma-no-3d-acceleration.md`): the game's Test3D fails the same way on Fedora under wined3d's Vulkan renderer, and its software path there moves the chain and turns the frog but never rolls the balls; the DXVK fork's DirectDraw and Direct3D 7 (`docs/plans/dxvk-ddraw.md`) pass Test3D on Fedora, run Hi-Res and roll the balls; on the tablet since 2026-12-22 the game plays in 3-D mode at 60 fps and in Hi-Res, its options switch for Hi-Res kept by a registry link (`reg_links`, shown on Fedora and the tablet, both ways) and a known GPU reported to its own check (`reported_gpu`); with those a start without saved settings chooses 3-D and Hi-Res by itself (2026-12-22) |
-| Hades' Vulkan build (`x64Vk`) on the MatePad | partial: since 2026-12-23 it reaches its menu and runs its first room without a crash, in the right colours; 30 fps there at 1080p against a goal of 60 (`docs/plans/hades-1080p60.md`), and its picture is stretched when the desktop is not 16:9 |
+| Hades' Vulkan build (`x64Vk`) on the MatePad | partial: since 2026-12-23 it reaches its menu and runs its first room without a crash, in the right colours; a steady 60 there at 720p and about 41 fps at 1080p on the panel against a goal of 60 (`docs/plans/hades-1080p60.md`); `launch --desktop 1920x1080` keeps its picture 16:9 |
 | Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; on the PC under Wine with RADV about 1100 fps, `dxvk-cs` again at 97-99%; not yet run on the phone (`docs/plans/benchmarks.md`) |
 | Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
 
@@ -57,8 +57,11 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
 - `wineandroid: Hide a window surface whose clip region is empty.` A window whose client surface
   covers it gets an empty clip region, which the driver took as no clip, so the opaque window surface
   hid the client view of a fullscreen game.
-- `wineandroid: Draw client views opaque.` A Windows client surface is opaque; Android swapchains
-  only offer inherited alpha, so a back buffer with zero alpha was blended away.
+- `wineandroid: Show client windows through the system's compositor instead of a view texture.` The
+  game's process owns the buffer queue (`client_window.c`); the activity's process hands each buffer
+  with its fence to a surface control (`presenter.c`), so nothing waits for the GPU or copies the
+  picture, and a frame is taken once per refresh. Client layers are opaque, since Android swapchains
+  only offer inherited alpha.
 - `wineandroid: Forward the connect-with-listener perform op of the Android 17 loader.` Android 17's
   Vulkan loader connects a window with perform operation 57 instead of `API_CONNECT`; unanswered, it
   made every Vulkan surface fail with `VK_ERROR_NATIVE_WINDOW_IN_USE_KHR`.
@@ -144,7 +147,9 @@ runs the same bench under this machine's Wine with the fork's x64 DLLs in a hidd
 (prefix in `build/bench-host`).
 
 `launch --offline` starts a Steam game without the account, so a measuring run never signs in;
-`launch --display ID` starts it on another display, such as one `scrcpy --new-display` made. The
+`launch --display ID` starts it on another display, such as one `scrcpy --new-display` made;
+`launch --desktop WxH` sets the size of the Windows desktop, which is then scaled to the screen with its
+shape kept. The
 MatePad freezes the app (`__refrigerator` in `/proc/PID/wchan`) when its screen goes off, hidden
 display or not. `swapchain-bench` (`bench/swapchain`) checks a swapchain across hiding its window.
 

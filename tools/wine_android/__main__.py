@@ -113,6 +113,8 @@ def main() -> None:
                         help="start a Steam game without the account, so measuring runs sign in nowhere")
     launch.add_argument("--display", type=int, metavar="ID",
                         help="another display to start on, such as one scrcpy --new-display made; the screen stays as it is")
+    launch.add_argument("--desktop", metavar="WxH",
+                        help="the Windows desktop's size, scaled to the display (default: the display's own)")
     collect = commands.add_parser("collect", help="save a screenshot and the logs")
     collect.add_argument("game", choices=games.GAMES)
     collect.add_argument("label")
@@ -172,7 +174,7 @@ def main() -> None:
         games.put(target, args.source, args.folder)
     elif args.command == "launch":
         games.launch(target, args.game, args.renderer, args.winedebug,
-                     dict(item.split("=", 1) for item in args.env), args.reg, args.offline, args.display)
+                     dict(item.split("=", 1) for item in args.env), args.reg, args.offline, args.display, args.desktop)
     elif args.command == "collect":
         games.collect(target, args.game, args.label)
     elif args.command == "bench":

@@ -131,7 +131,7 @@ GAMES = {
 }
 
 
-def steam_env(game: Game, offline: bool) -> dict[str, str]:
+def steam_env(game: Game, offline: bool = False) -> dict[str, str]:
     """What fumarole's steamclient reads for a Steam game; empty for other programs. Offline points it at
     a folder that holds no account, so it signs in nowhere."""
     if not game.appid:
@@ -217,8 +217,9 @@ def put(device: Device, source: Path, folder: str) -> None:
 
 def launch(device: Device, name: str, renderer: str, winedebug: str | None,
            env: dict[str, str], reg: list[list[str]], offline: bool = False,
-           display: int | None = None) -> None:
-    """Starts a game, on the device's screen or on another display (one scrcpy --new-display made)."""
+           display: int | None = None, desktop: str | None = None) -> None:
+    """Starts a game, on the device's screen or on another display (one scrcpy --new-display made), with
+    the Windows desktop at the display's size or at a given one."""
     game = GAMES[name]
     device.shell(f"am force-stop {HOST_PACKAGE}")
     device.write_file(f"{PREFIX}/drive_c/winestart.cmd", winestart(game, renderer, env, reg, offline).encode())
@@ -227,11 +228,14 @@ def launch(device: Device, name: str, renderer: str, winedebug: str | None,
     else:
         device.run_as("rm -f files/winedebug")
     device.run_as(f"rm -rf {PREFIX}/drive_c/logs files/log")
+    options = f"-n {ACTIVITY}"
+    if desktop:
+        options += f" --es desktop_size {desktop}"
     if display is None:
         device.wake()
-        device.shell(f"am start -n {ACTIVITY}")
     else:
-        device.shell(f"am start --display {display} -n {ACTIVITY}")
+        options += f" --display {display}"
+    device.shell(f"am start {options}")
 
 
 def collect(device: Device, name: str, label: str) -> Path:
