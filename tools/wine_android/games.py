@@ -111,22 +111,34 @@ GAMES = {
         dlls=("d3d11", "dxgi"),
         appid=1145360,
     ),
+    # its own Vulkan build: no Direct3D, so either renderer is the same launch
+    "hades-vk": Game(
+        exe="Hades.exe",
+        folder="Hades\\x64Vk",
+        appid=1145360,
+    ),
     "d3d11-bench": Game(
         exe="d3d11_bench.exe",
         folder="bench",
         dlls=("d3d11", "dxgi"),
         args=("C:\\logs\\d3d11_bench.txt",),
     ),
+    "swapchain-bench": Game(
+        exe="swapchain_bench.exe",
+        folder="bench",
+        args=("C:\\logs\\swapchain_bench.txt",),
+    ),
 }
 
 
-def steam_env(game: Game) -> dict[str, str]:
-    """What fumarole's steamclient reads for a Steam game; empty for other programs."""
+def steam_env(game: Game, offline: bool) -> dict[str, str]:
+    """What fumarole's steamclient reads for a Steam game; empty for other programs. Offline points it at
+    a folder that holds no account, so it signs in nowhere."""
     if not game.appid:
         return {}
     return {
         "SteamAppId": str(game.appid),
-        "FUMAROLE_CONFIG_DIR": "C:\\fumarole\\config",
+        "FUMAROLE_CONFIG_DIR": "C:\\fumarole\\" + ("no-account" if offline else "config"),
         "FUMAROLE_DATA_DIR": "C:\\fumarole\\data",
         "FUMAROLE_LOG_FILE": "C:\\logs\\steamclient.log",
     }
@@ -139,7 +151,7 @@ def launch_command(game: Game) -> list[str]:
     return ["C:\\fumarole\\fumarole-launch.exe", f"C:\\{game.folder}\\{game.exe}", *game.args]
 
 
-def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str]]) -> str:
+def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str]], offline: bool) -> str:
     lines = ["@echo off", "mkdir C:\\logs 2>nul"]
     lines += [f"set {name}={value}" for name, value in env.items()]
     lines.append('reg add "HKCU\\Software\\Wine\\Direct3D" /v renderer /d vulkan /f >nul')
@@ -167,7 +179,7 @@ def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str
         lines.append("set DXVK_LOG_PATH=C:\\logs")
     if game.folder:
         lines.append(f"cd /d C:\\{game.folder}")
-    lines += [f"set {name}={value}" for name, value in steam_env(game).items()]
+    lines += [f"set {name}={value}" for name, value in steam_env(game, offline).items()]
     command = launch_command(game)
     # Started detached so cmd and its console window (a screen-sized bitmap in conhost) exit
     lines.append('start "" ' + " ".join(command))
@@ -204,17 +216,22 @@ def put(device: Device, source: Path, folder: str) -> None:
 
 
 def launch(device: Device, name: str, renderer: str, winedebug: str | None,
-           env: dict[str, str], reg: list[list[str]]) -> None:
+           env: dict[str, str], reg: list[list[str]], offline: bool = False,
+           display: int | None = None) -> None:
+    """Starts a game, on the device's screen or on another display (one scrcpy --new-display made)."""
     game = GAMES[name]
     device.shell(f"am force-stop {HOST_PACKAGE}")
-    device.write_file(f"{PREFIX}/drive_c/winestart.cmd", winestart(game, renderer, env, reg).encode())
+    device.write_file(f"{PREFIX}/drive_c/winestart.cmd", winestart(game, renderer, env, reg, offline).encode())
     if winedebug:
         device.write_file("files/winedebug", winedebug.encode() + b"\n")
     else:
         device.run_as("rm -f files/winedebug")
     device.run_as(f"rm -rf {PREFIX}/drive_c/logs files/log")
-    device.wake()
-    device.shell(f"am start -n {ACTIVITY}")
+    if display is None:
+        device.wake()
+        device.shell(f"am start -n {ACTIVITY}")
+    else:
+        device.shell(f"am start --display {display} -n {ACTIVITY}")
 
 
 def collect(device: Device, name: str, label: str) -> Path:

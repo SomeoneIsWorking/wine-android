@@ -1,8 +1,9 @@
 ---
 id: "0002"
 title: "A swapchain made before its window's view has a surface goes out of date"
-status: open
+status: resolved
 created: 2026-11-25
+updated: 2026-12-23
 ---
 
 # A swapchain made before its window's view has a surface goes out of date
@@ -28,8 +29,18 @@ What happens:
 In another run the swapchain was made while the client window had no parent at all and
 `vkCreateSwapchainKHR` returned `VK_ERROR_SURFACE_LOST_KHR`.
 
-A Windows driver never takes a shown window's buffers away without a resize, so games do not
-recreate their swapchain here. The fix belongs in `wineandroid.drv`: the producer a swapchain
-connects to must stay the same for the swapchain's life, for example by keeping the offscreen
-reader as the client window's queue and handing its buffers to the view's `SurfaceControl`
-(`ASurfaceTransaction_setBuffer`, API 29) once the view exists, instead of switching the parent.
+## Cause and fix (2026-12-23)
+
+Two faults, each enough to crash the game:
+
+- The client window's buffer queue changed under a live swapchain, as above and again whenever the
+  window was hidden and shown. The Wine fork (`1a265211dd0`) gives a client window one queue for its
+  whole life (`WineActivity.createWindow`).
+- Android's Vulkan loader makes more images than were asked for (4 for 3), and Hades reads its own
+  three-entry image array by the index it is given (`EngineWin64sv.dll+0x230f68` again, image 3).
+  Windows drivers make as many as were asked for, and now so does `wineandroid.drv` (`f15aaed8fdc`).
+
+`bench/swapchain` reproduces both without a game: it draws 1200 frames, hides its window at frame
+600 and shows it at 630. Before: `VK_ERROR_OUT_OF_DATE_KHR` at frame 631, then "asked for 3
+images, got 4". After: PASS on the tablet. Hades' Vulkan build reaches its menu, starts a game
+and runs its first room on the tablet, offline.

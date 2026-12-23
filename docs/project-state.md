@@ -1,6 +1,6 @@
 # Project state
 
-Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated frames to 120 (`docs/plans/hades-1080p60.md`), within Steam games through fumarole's steamclient on the MatePad. Snakebird signs in to Steam and plays a level with touch and keys; Hades (x64, Vulkan) draws frames, then crashes when its swapchain goes out of date as its window's view gets a surface (`docs/issues/swapchain-out-of-date-on-surface-switch.md`).
+Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated frames to 120 (`docs/plans/hades-1080p60.md`), within Steam games through fumarole's steamclient on the MatePad.
 
 | Capability | State |
 |---|---|
@@ -22,6 +22,7 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
 | Networking | partial: Wine's `nsi` cannot bind its netlink socket (errno 13, SELinux) and there is no libresolv; TCP and DNS work for programs |
 | TLS (Schannel through GnuTLS) | verified on the MatePad: fumarole's steamclient connects to a Steam CM over TLS and signs in; root certificates come from `/etc/security/cacerts` |
 | Steam games through fumarole's `steamclient.dll` | verified for `SteamClient017`+: Snakebird (x86) signs in, reads 447 licences and its stats and reaches its menu; `SteamClient015` and older (Guacamelee STCE, Lara Croft GoL, Borderlands 2) are not served by fumarole yet; on 2026-12-16 with fumarole 44bbffc Snakebird still signs in (21 interfaces served, its stats read) and shows its menu; Zuma's Revenge's Petite-packed `bass.dll` loads under default FEX settings since the FEX fork keeps DF in the context and wow64 stores `VirtualProtect`'s old protection from the PE side (`docs/issues/zuma-petite-smc.md`), and the game then signs in through `SteamClient008` and reads its stats, but showed no window: wined3d's Vulkan renderer dropped windowed DirectDraw's front-buffer updates. Since 2026-12-16 the fork shows them, with its colour fills, and Zuma plays on the MatePad scaled to the screen with the pointer where it is touched (`docs/issues/zuma-no-window.md`, `zuma-small-window.md`, `zuma-pointer-offset.md`); open: low frame rate while loading (`zuma-lag.md`) and 3-D acceleration and Hi-Res reported unsupported (`zuma-no-3d-acceleration.md`): the game's Test3D fails the same way on Fedora under wined3d's Vulkan renderer, and its software path there moves the chain and turns the frog but never rolls the balls; the DXVK fork's DirectDraw and Direct3D 7 (`docs/plans/dxvk-ddraw.md`) pass Test3D on Fedora, run Hi-Res and roll the balls; on the tablet since 2026-12-22 the game plays in 3-D mode at 60 fps and in Hi-Res, its options switch for Hi-Res kept by a registry link (`reg_links`, shown on Fedora and the tablet, both ways) and a known GPU reported to its own check (`reported_gpu`); with those a start without saved settings chooses 3-D and Hi-Res by itself (2026-12-22) |
+| Hades' Vulkan build (`x64Vk`) on the MatePad | partial: since 2026-12-23 it reaches its menu and runs its first room without a crash, in the right colours; 30 fps there at 1080p against a goal of 60 (`docs/plans/hades-1080p60.md`), and its picture is stretched when the desktop is not 16:9 |
 | Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; on the PC under Wine with RADV about 1100 fps, `dxvk-cs` again at 97-99%; not yet run on the phone (`docs/plans/benchmarks.md`) |
 | Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
 
@@ -44,9 +45,13 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
   is installed by an x86 `rundll32`, which needs FEX before any start script could set it.
 - `wineandroid: Skip the Mono and Gecko install dialogs when the build has neither.`
 - `wineandroid: Add a Vulkan surface driver.` Android's swapchain uses native window operations from
-  Android 8 on (64-bit usage, dataspace, consumer usage, ...), which the ioctl window now forwards. Window
-  creation reaches the UI thread later, and never while a window is hidden, so a client window's
-  buffers go to an `AImageReader` nobody shows until its view has a surface.
+  Android 8 on (64-bit usage, dataspace, consumer usage, ...), which the ioctl window now forwards.
+- `wineandroid: Draw a client window through one surface for its whole life.` A view's surface comes
+  late and goes when the window is hidden; a swap chain never recovers from its queue changing.
+- `wineandroid: Make as many swap chain images as were asked for.` The loader adds the queue's
+  minimum to the count, and games index arrays of the size they asked for.
+- `wineandroid: Give a BGRA swap chain BGRA buffers.` The loader allocates RGBA for both, which
+  showed red and blue swapped.
 - `wined3d: Accept RGBA-only surfaces and inherited composite alpha.` Android offers neither BGRA
   swapchains nor opaque composite alpha.
 - `wineandroid: Hide a window surface whose clip region is empty.` A window whose client surface
@@ -64,9 +69,6 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
 - `wow64: Store NtProtectVirtualMemory's old protection from the PE side.` Stored from the Unix side,
   a write to a page FEX had write-protected to track code changes faulted where FEX cannot catch it,
   and `VirtualProtect` failed with `ERROR_NOACCESS`.
-- `wineandroid: Replay the client's buffer-queue settings on a new parent window.` A view's surface
-  that replaced the offscreen reader during a swap chain's creation kept its default buffer count,
-  and the loader reported the surface lost.
 - `wined3d: Show the front buffer through the Vulkan swap chain.` The Vulkan texture code has no
   drawable location, so windowed DirectDraw's blits to the primary were dropped. The front buffer is
   a texture that a blit to it presents and a present copies the back buffer into.
@@ -140,6 +142,11 @@ over its measured frames and saves its frame-time result, `cpu.txt` and SurfaceF
 under `scratch/<bench>/`, then stops the app and puts the device to sleep. `bench-host BENCH LABEL`
 runs the same bench under this machine's Wine with the fork's x64 DLLs in a hidden window
 (prefix in `build/bench-host`).
+
+`launch --offline` starts a Steam game without the account, so a measuring run never signs in;
+`launch --display ID` starts it on another display, such as one `scrcpy --new-display` made. The
+MatePad freezes the app (`__refrigerator` in `/proc/PID/wchan`) when its screen goes off, hidden
+display or not. `swapchain-bench` (`bench/swapchain`) checks a swapchain across hiding its window.
 
 Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, Android 12, 12 GB,
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.

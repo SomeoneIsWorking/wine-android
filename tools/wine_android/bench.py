@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import dxvk, games
-from .config import BUILD, HOST_PACKAGE, REPO, Toolchains
+from .config import BUILD, DXVK_SRC, HOST_PACKAGE, REPO, Toolchains
 from .games import PREFIX
 from .process import run
 
@@ -31,7 +31,10 @@ HOST_RUN = BUILD / "bench-host"
 HOST_PREFIX = BUILD / "bench-host/prefix"
 
 # Program per bench: its source folder under bench/ and the exe it builds
-PROGRAMS = {"d3d11-bench": ("d3d11", "d3d11_bench.exe")}
+PROGRAMS = {
+    "d3d11-bench": ("d3d11", "d3d11_bench.exe"),
+    "swapchain-bench": ("swapchain", "swapchain_bench.exe"),
+}
 
 CLOCK_TICKS = 100  # USER_HZ on these Linux and Android kernels
 START_TIMEOUT_S = 60
@@ -44,7 +47,8 @@ def build(tc: Toolchains) -> None:
     for folder, exe in PROGRAMS.values():
         # GUI subsystem: a console program gets a conhost.exe a game launch does not have
         run([compiler, "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror", "-static", "-mwindows",
-             "-o", OUTPUT / exe, SOURCE / folder / "bench.cpp", "-ld3d11", "-ldxgi"])
+             "-I", DXVK_SRC / "include/vulkan/include", "-o", OUTPUT / exe,
+             SOURCE / folder / "bench.cpp", "-ld3d11", "-ldxgi"])
 
 
 def programs() -> list[Path]:
@@ -153,6 +157,8 @@ def _cpu(probe: DeviceProbe | HostProbe, exe: str) -> str:
         time.sleep(probe.interval_s)
         sample = _threads(probe, pid)
         if not sample:
+            if end == start:
+                return "the bench ended before its threads were sampled twice\n"
             return _cpu_table(first, last, end - start)
         last.update(sample)
         end = time.monotonic()
