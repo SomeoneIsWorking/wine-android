@@ -52,6 +52,9 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
   minimum to the count, and games index arrays of the size they asked for.
 - `wineandroid: Give a BGRA swap chain BGRA buffers.` The loader allocates RGBA for both, which
   showed red and blue swapped.
+- `win32u: Merge render passes on the same attachments on Android.` A tile GPU loads and stores a
+  pass's attachments each time, and desktop games restart passes dozens of times a frame
+  (`docs/plans/hades-1080p60.md`).
 - `wined3d: Accept RGBA-only surfaces and inherited composite alpha.` Android offers neither BGRA
   swapchains nor opaque composite alpha.
 - `wineandroid: Hide a window surface whose clip region is empty.` A window whose client surface
