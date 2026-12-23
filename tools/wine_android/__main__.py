@@ -173,6 +173,7 @@ def main() -> None:
                             help="a folder with opensu-framegen-pairs for arm64 and its libraries")
     unattended.add_argument("--frames", type=Path, required=True,
                             help="a folder with 1080 and 720, each holding PNG frames of that height")
+    unattended.add_argument("--vkcaps", type=Path, required=True, help="tests/vkcaps built for arm64")
     unattended.add_argument("--apk", type=Path, required=True, help="openSU's release-signed APK")
     unattended.add_argument("--debuggable-apk", type=Path, required=True, help="the same build, debuggable")
     unattended.add_argument("--rom", type=Path, required=True, help="a cartridge ROM free to copy, such as a .gbc")
@@ -216,7 +217,7 @@ def main() -> None:
     elif args.command == "act":
         target.act(args.shell_command)
     elif args.command == "session":
-        tools = session.Tools(args.scrcpy, args.generator, args.frames)
+        tools = session.Tools(args.scrcpy, args.generator, args.frames, args.vkcaps)
         apks = session.Apks(args.apk, args.debuggable_apk)
         if not session.unattended(target, args.label, args.only, tools, apks, args.rom, args.stream_game):
             sys.exit(1)

@@ -1,9 +1,48 @@
-/* Prints the device's Vulkan version, extensions and the features DXVK asks for. */
+/* Prints the device's Vulkan version, extensions, the features DXVK asks for, and what a compressed
+ * texture takes: a driver that decodes a format itself asks for four bytes a texel. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <vulkan/vulkan.h>
 
 #define F(s, name) printf("%-48s %d\n", #s "." #name, (s).name)
+
+static const struct { const char *name; VkFormat format; } textures[] =
+{
+    { "BC1", VK_FORMAT_BC1_RGBA_UNORM_BLOCK }, { "BC3", VK_FORMAT_BC3_UNORM_BLOCK },
+    { "BC7", VK_FORMAT_BC7_UNORM_BLOCK }, { "ETC2-EAC", VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK },
+    { "ASTC-4x4", VK_FORMAT_ASTC_4x4_UNORM_BLOCK }, { "RGBA8", VK_FORMAT_R8G8B8A8_UNORM },
+};
+
+static void print_textures( VkPhysicalDevice pd )
+{
+    float priority = 1;
+    VkDeviceQueueCreateInfo queue = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, 0, 1, &priority };
+    VkDeviceCreateInfo info = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, NULL, 0, 1, &queue };
+    VkDevice device;
+    if (vkCreateDevice( pd, &info, NULL, &device )) { fprintf( stderr, "vkCreateDevice failed\n" ); return; }
+
+    for (unsigned int i = 0; i < sizeof(textures) / sizeof(textures[0]); i++)
+    {
+        VkImageCreateInfo image_info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, textures[i].format,
+                { 2048, 2048, 1 }, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT };
+        VkFormatProperties format;
+        VkMemoryRequirements memory;
+        VkImage image;
+        vkGetPhysicalDeviceFormatProperties( pd, textures[i].format, &format );
+        VkResult result = vkCreateImage( device, &image_info, NULL, &image );
+        printf( "texture %-9s sampled %d create %d", textures[i].name,
+                !!(format.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT), result );
+        if (!result)
+        {
+            vkGetImageMemoryRequirements( device, image, &memory );
+            printf( " bits/texel %.1f", memory.size * 8 / (2048.0 * 2048.0) );
+            vkDestroyImage( device, image, NULL );
+        }
+        printf( "\n" );
+    }
+    vkDestroyDevice( device, NULL );
+}
 
 int main(void)
 {
@@ -62,6 +101,7 @@ int main(void)
         F(v13, shaderDemoteToHelperInvocation); F(v13, shaderZeroInitializeWorkgroupMemory);
         F(v13, subgroupSizeControl); F(v13, synchronization2);
     }
+    print_textures( pd );
     vkDestroyInstance( instance, NULL );
     return 0;
 }

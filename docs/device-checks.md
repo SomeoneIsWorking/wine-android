@@ -32,6 +32,7 @@ named pictures) or not run, then what was put back. `--only STEP` runs one step.
 |---|---|---|
 | `host` | installs the host app and what changed in the stage | |
 | `hades` | Hades at 1920x1080 driven to its first room on a hidden display, moved to the panel, 20 s standing and 20 s striking and dashing | at most one frame interval in 200 is longer than 25 ms |
+| `textures` | `tests/vkcaps`: what a BC3 texture, the format of all of Hades' art, takes in memory | BC3 takes 8 bits a texel, so the driver does not decode it |
 | `generator` | openSU's `flow` on 12 frames at 1080p and 720p, its GPU time | under 8.3 ms a real frame |
 | `panel` | `swapchain-bench` with the panel asked for 120 Hz | the panel is at 120 Hz and p50 is under 9 ms |
 | `opensu` | the release-signed openSU build installed in place, then openSU's records 57 (a folder with one loose ROM), 56 (crt-1tap-bloom), 61 (a virtual pad hides the touch controls), 59 (embedded runner) and, with `--stream-game ID`, 58 (a 90 s stream) | each in its line |
@@ -39,7 +40,8 @@ named pictures) or not run, then what was put back. `--only STEP` runs one step.
 Put back at the end: Hades' window size to 2800x1840, openSU's ROM folders, runner and shader settings, the
 debuggable openSU build replaced by the plain one, the pushed files, the volume, and the screen off.
 
-It needs scrcpy, `opensu-framegen-pairs` for arm64 with its libraries, the PNG frames, the two openSU APKs of
+It needs scrcpy, `opensu-framegen-pairs` for arm64 with its libraries, the PNG frames, `tests/vkcaps` built with the NDK's
+clang (`-lvulkan`), the two openSU APKs of
 one version and a ROM free to copy (`session --help`).
 
 ## By a person

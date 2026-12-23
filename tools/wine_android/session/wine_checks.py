@@ -28,6 +28,7 @@ class Tools:
     scrcpy: str
     generator: Path  # a folder with opensu-framegen-pairs for arm64 and its libraries
     frames: Path  # folders of PNG frames named by their height: 1080, 720
+    vkcaps: Path  # tests/vkcaps for arm64
 
 
 def set_hades_size(session: Session, size: tuple[int, int]) -> None:
@@ -122,6 +123,20 @@ def hades(session: Session, tools: Tools) -> None:
                       "hades-standing.png and hades-moving.png: whole, black bars above and below, "
                       "Zagreus elsewhere in the second")
     device.shell(f"am force-stop {HOST_PACKAGE}")
+
+
+def textures(session: Session, tools: Tools) -> None:
+    """Whether the driver samples BC3, the format of all of Hades' art, as it is or decodes it."""
+    device = session.device
+    program = f"{DEVICE_DIR}-vkcaps"
+    session.on_end("vkcaps removed", lambda: device.shell(f"rm -f {program}"))
+    device.push(tools.vkcaps, program)
+    said = device.query(f"chmod 755 {program}; {program}")
+    (session.out / "vkcaps.txt").write_text(said)
+    bits = dict(re.findall(r"texture (\S+) .*bits/texel ([\d.]+)", said))
+    kept = float(bits.get("BC3", 32)) <= 8.5
+    session.found("1 Hades' BC3 textures", "pass" if kept else "fail",
+                  "bits a texel: " + ", ".join(f"{name} {size}" for name, size in bits.items()))
 
 
 def generator(session: Session, tools: Tools) -> None:

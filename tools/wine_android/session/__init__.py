@@ -9,9 +9,9 @@ from pathlib import Path
 from ..device import Device, install
 from .opensu_checks import Apks, opensu
 from .run import Session
-from .wine_checks import Tools, generator, hades, panel_120
+from .wine_checks import Tools, generator, hades, panel_120, textures
 
-STEPS = ("host", "hades", "generator", "panel", "opensu")
+STEPS = ("host", "hades", "textures", "generator", "panel", "opensu")
 
 
 def unattended(device: Device, label: str, only: list[str] | None, tools: Tools, apks: Apks, rom: Path,
@@ -20,11 +20,12 @@ def unattended(device: Device, label: str, only: list[str] | None, tools: Tools,
     steps: dict[str, Callable[[Session], None]] = {
         "host": lambda _: install(device),
         "hades": lambda session: hades(session, tools),
+        "textures": lambda session: textures(session, tools),
         "generator": lambda session: generator(session, tools),
         "panel": panel_120,
         "opensu": lambda session: opensu(session, apks, rom, stream_game),
     }
-    for needed in (tools.generator, tools.frames, apks.plain, apks.debuggable, rom):
+    for needed in (tools.generator, tools.frames, tools.vkcaps, apks.plain, apks.debuggable, rom):
         if not needed.exists():
             raise SystemExit(f"{needed} is missing")
     return Session(device, label).run({name: steps[name] for name in STEPS if not only or name in only})
