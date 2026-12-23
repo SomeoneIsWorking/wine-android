@@ -1,7 +1,7 @@
 ---
 id: "0018"
 title: "PopCap's Test3D fails with 'Alpha blend Not Supported' on wined3d's Vulkan renderer"
-status: open
+status: wontfix
 created: 2026-12-16
 ---
 
@@ -19,6 +19,7 @@ software DirectDraw path.
 So it follows wined3d's Vulkan renderer, not the GPU. Not traced: which caps or readback the test's
 alpha-blend check reads (in `popcapgame1.exe`).
 
-Not worked for now: the coordinator decided on 2026-12-16 that the DirectDraw/Direct3D 7 front end in
-the DXVK fork (`docs/plans/dxvk-ddraw.md`) comes first, as the user's choice and the no-OpenGL target;
-Zuma's 3-D mode is to run there, not on wined3d.
+Closed on 2026-12-23: DirectDraw games are started with the DXVK fork's `ddraw`, `d3d8` and `d3d9`
+(`docs/plans/dxvk-ddraw.md`), where the test passes and 3-D Acceleration is on
+(`docs/issues/zuma-no-3d-acceleration.md`). wined3d stays the other choice of `launch`; a game that needs it
+and fails this test opens this again.
