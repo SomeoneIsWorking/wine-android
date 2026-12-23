@@ -29,6 +29,7 @@ Part of this: `docs/issues/wined3d-vk-test3d-alpha-blend.md`, `docs/issues/zuma-
 
 Seen on a PC on 2026-12-23 (`game-host zuma-deluxe --d3d dxvk`, a new settings folder for the game, RX 6700 XT): the
 wrapper runs the game from `C:\ProgramData\PopCap Games\Zuma`, it makes a Direct3D 7 device through the DXVK fork's
-`ddraw.dll`, and its title screen is drawn whole and centred at the screen's full height. Its graphics are made for 640x480 and it
+`ddraw.dll`, and its title screen is drawn whole and centred at the screen's full height. Its options show Fullscreen and 3-D Hardware
+Acceleration on by themselves, and level 1-1 plays with every ball, shadow and effect drawn. Its graphics are made for 640x480 and it
 has no Hi-Res mode, so on the tablet they are enlarged 3.8 times; how it scales there is still to be seen.
 Without an account (`--offline`) it stays at its trial window.
