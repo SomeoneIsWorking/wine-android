@@ -78,6 +78,16 @@ GAMES = {
         # and only on a screen 1000 pixels high, which the device's DPI scales down for an unaware process
         compat_layer=("popcapgame1.exe", "~ HIGHDPIAWARE"),
     ),
+    "zuma-deluxe": Game(
+        exe="Zuma.exe",
+        folder="ZumaDeluxe",
+        arch="x32",
+        dlls=("ddraw", "d3d8", "d3d9"),
+        appid=3330,
+        args=("-changedir",),
+        host_app="Zuma Deluxe",
+        process_dir=r"ProgramData\PopCap Games\Zuma",
+    ),
     # tests/dll-load against Zuma's Revenge's Petite-packed bass.dll; needs that game put first
     "dll-load": Game(
         exe="dll_load.exe",

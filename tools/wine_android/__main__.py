@@ -38,7 +38,7 @@ Host commands:
   x87-compare REFERENCE OTHER
                           names the operations whose results differ between two outputs of tests/x87
   game-host GAME LABEL [--renderer R] [--reg KEY VALUE DWORD]... [--seconds S] [--interval I]
-            [--winedebug D] [--click T X Y]... [--key T NAME]... [--d3d D]
+            [--winedebug D] [--click T X Y]... [--key T NAME]... [--d3d D] [--offline]
                           a Steam game from fumarole's apps under this machine's Wine, in its own
                           prefix and headless Gamescope: frames every I seconds, clicks and keys
                           at the times given, and the game's PopCap registry keys
@@ -151,6 +151,7 @@ def main() -> None:
                            help="who draws: this Wine, the fork's wined3d (build host-d3d) or DXVK (build dxvk)")
     game_host.add_argument("--key", nargs=2, action="append", default=[], metavar=("T", "NAME"),
                            help="an xdotool key name pressed T seconds in")
+    game_host.add_argument("--offline", action="store_true", help="start without the Steam account")
     x87_files = commands.add_parser("x87-compare", help="compare two outputs of tests/x87")
     x87_files.add_argument("reference", type=Path, help="the output on real hardware")
     x87_files.add_argument("other", type=Path, help="the emulator's output")
@@ -192,7 +193,7 @@ def main() -> None:
         checks.check(args.name)
     elif args.command == "game-host":
         host_game.run(tc, args.game, args.label, args.renderer, args.reg, args.seconds, args.interval,
-                     args.winedebug, host_game.actions(args.click, args.key), args.d3d)
+                     args.winedebug, host_game.actions(args.click, args.key), args.d3d, args.offline)
     elif args.command == "d3d-host":
         host_d3d.test(args.label, args.renderer)
 

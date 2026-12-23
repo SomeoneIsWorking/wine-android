@@ -1,7 +1,7 @@
 ---
 id: "0021"
 title: "DirectDraw games drawn by the GPU, in Hi-Res, at the tablet's resolution"
-status: planned
+status: in-progress
 created: 2026-12-23
 ---
 
@@ -21,6 +21,14 @@ output resolution.
 | Game | On the GPU | 3-D and Hi-Res in a fresh prefix | Fills the panel |
 |---|---|---|---|
 | Zuma's Revenge | seen 2026-12-22, to check again | seen 2026-12-22, to check again | to check |
-| Zuma Deluxe | to check | to check | to check |
+| Zuma Deluxe | on a PC; tablet to check | no Hi-Res mode; 3-D on a PC, tablet to check | to check |
 
 Part of this: `docs/issues/wined3d-vk-test3d-alpha-blend.md`, `docs/issues/zuma-no-audio.md`.
+
+## Zuma Deluxe
+
+Seen on a PC on 2026-12-23 (`game-host zuma-deluxe --d3d dxvk`, a new settings folder for the game, RX 6700 XT): the
+wrapper runs the game from `C:\ProgramData\PopCap Games\Zuma`, it makes a Direct3D 7 device through the DXVK fork's
+`ddraw.dll`, and its title screen is drawn whole and centred at the screen's full height. Its graphics are made for 640x480 and it
+has no Hi-Res mode, so on the tablet they are enlarged 3.8 times; how it scales there is still to be seen.
+Without an account (`--offline`) it stays at its trial window.
