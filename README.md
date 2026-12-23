@@ -40,6 +40,8 @@ Built with AI assistance (Claude and other LLMs).
   translated code, FEX, Wine PE and Unix sides, native libraries and the kernel, with the kernel
   time charged to its caller (`scratch/profile/LABEL-<time>/summary.txt`). `launch --env NAME=VALUE`
   sets an environment variable for the game, such as a FEX option.
+- `session LABEL`: the open device checks in one unattended run, which stops when somebody uses the device
+  (`docs/device-checks.md`).
 - `tests/buffer-cache`: a host check of `wineandroid.drv`'s buffer cache (`check buffer-cache`).
 - `tests/render-passes`: a host check of win32u's render pass merger (`check render-passes`).
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on

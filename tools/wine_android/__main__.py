@@ -29,6 +29,12 @@ Device commands (adb; --serial picks the device):
                           waits for EXE, then splits its main thread's time over S seconds into
                           FEX's translated code, FEX, Wine and the kernel, with its off-CPU waits
                           (profile.py) -> scratch/profile/LABEL-<time>/
+  act COMMAND             a shell command that wakes the device, starts an app or sends input
+  session LABEL           the open device checks in one unattended run (docs/device-checks.md)
+                          -> scratch/session/LABEL-<time>/result.txt
+
+A command that wakes the device, starts an app or sends input first checks that nobody uses the device
+(another app on its screen, or a use in the last five minutes that was not this tool's) and stops if so.
 
 Host commands:
   d3d-host LABEL [--renderer R]
@@ -67,6 +73,7 @@ from . import (
     host_game,
     profile,
     reg_link,
+    session,
     stage,
     wine,
     x87,
@@ -115,6 +122,8 @@ def main() -> None:
                         help="another display to start on, such as one scrcpy --new-display made; the screen stays as it is")
     launch.add_argument("--desktop", metavar="WxH",
                         help="the Windows desktop's size, scaled to the display (default: the display's own)")
+    launch.add_argument("--refresh", type=int, metavar="HZ",
+                        help="the display's refresh rate while the game is shown (default: the system's, 60)")
     collect = commands.add_parser("collect", help="save a screenshot and the logs")
     collect.add_argument("game", choices=games.GAMES)
     collect.add_argument("label")
@@ -122,6 +131,7 @@ def main() -> None:
     measure.add_argument("bench", choices=bench.PROGRAMS)
     measure.add_argument("renderer", choices=games.RENDERERS)
     measure.add_argument("label")
+    measure.add_argument("--refresh", type=int, metavar="HZ", help="the display's refresh rate during the run")
     host_bench = commands.add_parser("bench-host", help="run a bench under this machine's Wine")
     host_bench.add_argument("bench", choices=bench.PROGRAMS)
     host_bench.add_argument("label")
@@ -152,6 +162,22 @@ def main() -> None:
     game_host.add_argument("--key", nargs=2, action="append", default=[], metavar=("T", "NAME"),
                            help="an xdotool key name pressed T seconds in")
     game_host.add_argument("--offline", action="store_true", help="start without the Steam account")
+    acting = commands.add_parser("act", help="run a device shell command that wakes it, starts an app or sends input")
+    acting.add_argument("shell_command", metavar="COMMAND")
+    unattended = commands.add_parser("session", help="run the open device checks in one go")
+    unattended.add_argument("label")
+    unattended.add_argument("--only", action="append", choices=session.STEPS, metavar="STEP",
+                            help=f"just this step, may be repeated: {', '.join(session.STEPS)}")
+    unattended.add_argument("--scrcpy", default="scrcpy", help="the scrcpy program (default: on PATH)")
+    unattended.add_argument("--generator", type=Path, required=True,
+                            help="a folder with opensu-framegen-pairs for arm64 and its libraries")
+    unattended.add_argument("--frames", type=Path, required=True,
+                            help="a folder with 1080 and 720, each holding PNG frames of that height")
+    unattended.add_argument("--apk", type=Path, required=True, help="openSU's release-signed APK")
+    unattended.add_argument("--debuggable-apk", type=Path, required=True, help="the same build, debuggable")
+    unattended.add_argument("--rom", type=Path, required=True, help="a cartridge ROM free to copy, such as a .gbc")
+    unattended.add_argument("--stream-game", metavar="ID",
+                            help="a paired openSU's game to stream for 90 s (default: no stream)")
     x87_files = commands.add_parser("x87-compare", help="compare two outputs of tests/x87")
     x87_files.add_argument("reference", type=Path, help="the output on real hardware")
     x87_files.add_argument("other", type=Path, help="the emulator's output")
@@ -168,24 +194,32 @@ def main() -> None:
         for step in steps:
             step(tc)
     elif args.command == "install":
-        device.install(tc, args.serial)
+        device.install(target)
     elif args.command == "fumarole":
         games.stage_fumarole(tc, target)
     elif args.command == "put":
         games.put(target, args.source, args.folder)
     elif args.command == "launch":
         games.launch(target, args.game, args.renderer, args.winedebug,
-                     dict(item.split("=", 1) for item in args.env), args.reg, args.offline, args.display, args.desktop)
+                     dict(item.split("=", 1) for item in args.env), args.reg, args.offline, args.display, args.desktop,
+                     args.refresh)
     elif args.command == "collect":
         games.collect(target, args.game, args.label)
     elif args.command == "bench":
-        bench.measure(target, args.bench, args.renderer, args.label)
+        bench.measure(target, args.bench, args.renderer, args.label, args.refresh)
     elif args.command == "bench-host":
         bench.measure_host(args.bench, args.label)
     elif args.command == "sample":
         bench.sample(target, args.exe, args.label, args.seconds)
     elif args.command == "profile":
         profile.profile(target, tc, args.exe, args.label, args.seconds)
+    elif args.command == "act":
+        target.act(args.shell_command)
+    elif args.command == "session":
+        tools = session.Tools(args.scrcpy, args.generator, args.frames)
+        apks = session.Apks(args.apk, args.debuggable_apk)
+        if not session.unattended(target, args.label, args.only, tools, apks, args.rom, args.stream_game):
+            sys.exit(1)
     elif args.command == "x87-compare":
         if not x87.compare(args.reference, args.other):
             sys.exit(1)

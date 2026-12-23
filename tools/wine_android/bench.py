@@ -180,7 +180,8 @@ def _cpu_table(first: dict[str, ThreadSample], last: dict[str, ThreadSample],
     return "\n".join(lines) + "\n"
 
 
-def measure(device: Device, name: str, renderer: str, label: str) -> Path:
+def measure(device: Device, name: str, renderer: str, label: str,
+            refresh: int | None = None) -> Path:
     """Runs a bench once and saves its result; returns the result folder."""
     exe = PROGRAMS[name][1]
     result = games.GAMES[name].args[0]  # C:\logs\<name>.txt
@@ -188,7 +189,7 @@ def measure(device: Device, name: str, renderer: str, label: str) -> Path:
     device.wake()
     device.shell("dumpsys SurfaceFlinger --timestats -disable -clear -enable")
     try:
-        games.launch(device, name, renderer, None, {}, [])
+        games.launch(device, name, renderer, None, {}, [], refresh=refresh)
         cpu = _cpu(DeviceProbe(device, marker), exe)
         timestats = device.query("dumpsys SurfaceFlinger --timestats -dump")
         out = games.collect(device, name, label)

@@ -227,10 +227,12 @@ def put(device: Device, source: Path, folder: str) -> None:
 
 def launch(device: Device, name: str, renderer: str, winedebug: str | None,
            env: dict[str, str], reg: list[list[str]], offline: bool = False,
-           display: int | None = None, desktop: str | None = None) -> None:
+           display: int | None = None, desktop: str | None = None,
+           refresh: int | None = None) -> None:
     """Starts a game, on the device's screen or on another display (one scrcpy --new-display made), with
-    the Windows desktop at the display's size or at a given one."""
+    the Windows desktop at the display's size or at a given one, and the display at a refresh rate."""
     game = GAMES[name]
+    device.occupancy.check()
     device.shell(f"am force-stop {HOST_PACKAGE}")
     device.write_file(f"{PREFIX}/drive_c/winestart.cmd", winestart(game, renderer, env, reg, offline).encode())
     if winedebug:
@@ -241,11 +243,13 @@ def launch(device: Device, name: str, renderer: str, winedebug: str | None,
     options = f"-n {ACTIVITY}"
     if desktop:
         options += f" --es desktop_size {desktop}"
+    if refresh:
+        options += f" --ei refresh_rate {refresh}"
     if display is None:
         device.wake()
     else:
         options += f" --display {display}"
-    device.shell(f"am start {options}")
+    device.act(f"am start {options}")
 
 
 def collect(device: Device, name: str, label: str) -> Path:

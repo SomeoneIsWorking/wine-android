@@ -1,0 +1,165 @@
+"""The session's checks of the Wine host app: Hades at 1080p, the frame generator, the panel at 120 Hz."""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+from itertools import cycle
+from pathlib import Path
+
+from .. import bench, games
+from ..config import HOST_PACKAGE
+from .frames import Intervals, intervals, panel_rate
+from .run import Repeated, Session, background
+
+PANEL = (2800, 1840)
+HADES_SIZE = (1920, 1080)
+GAME_LAYER = "wine client window"
+GPU_CLOCK = "/sys/class/devfreq/gpufreq/cur_freq"
+DEVICE_DIR = "/data/local/tmp/wine-android-session"
+HADES_PROFILE = "files/prefix/drive_c/users/*/Documents/Saved*/Hades/Profile1.sjson"
+# Half a 60 Hz frame is what generation can have if the game keeps the other half
+GENERATOR_BUDGET_MS = 8.3
+
+
+@dataclass(frozen=True)
+class Tools:
+    scrcpy: str
+    generator: Path  # a folder with opensu-framegen-pairs for arm64 and its libraries
+    frames: Path  # folders of PNG frames named by their height: 1080, 720
+
+
+def set_hades_size(session: Session, size: tuple[int, int]) -> None:
+    width, height = size
+    session.as_app(HOST_PACKAGE, (
+        f"sed -i -e 's/WindowWidth = .*/WindowWidth = {width}/'"
+        f" -e 's/WindowHeight = .*/WindowHeight = {height}/'"
+        f" -e 's/^  X = .*/  X = {width}/' -e 's/^  Y = .*/  Y = {height}/' {HADES_PROFILE}"))
+    kept = session.as_app(HOST_PACKAGE, f"cat {HADES_PROFILE}")
+    if f"WindowWidth = {width}" not in kept or f"WindowHeight = {height}" not in kept:
+        raise RuntimeError(f"Hades' profile did not take {width}x{height}")
+
+
+def _hidden_display(session: Session) -> int:
+    ids = re.findall(r"^  mDisplayId=(\d+)", session.device.query("dumpsys display"), re.MULTILINE)
+    newest = max((int(found) for found in ids), default=0)
+    if newest == 0:
+        raise RuntimeError("scrcpy made no display")
+    return newest
+
+
+def _host_task(session: Session) -> int:
+    task = 0
+    for line in session.device.query("am stack list").splitlines():
+        if found := re.search(r"RootTask id=(\d+)", line):
+            task = int(found[1])
+        elif HOST_PACKAGE in line and "taskId=" in line:
+            return task
+    raise RuntimeError("the game's window is gone")
+
+
+def _press(session: Session, display: int, x: int, y: int) -> None:
+    # A held swipe: Hades misses a tap shorter than its frame
+    session.device.act(f"input -d {display} swipe {x} {y} {x} {y} 150")
+
+
+def _measure(session: Session, label: str) -> Intervals:
+    folder = bench.sample(session.device, "Hades.exe", f"session-{label}", 20)
+    timestats = (folder / "timestats.txt").read_text()
+    (session.out / f"{label}-cpu.txt").write_text((folder / "cpu.txt").read_text())
+    (session.out / f"{label}-timestats.txt").write_text(timestats)
+    return intervals(timestats, GAME_LAYER)
+
+
+def _enter_first_room(session: Session, tools: Tools) -> None:
+    """Hades in its first room, driven there on a hidden display and then moved to the panel."""
+    device = session.device
+    screen = [tools.scrcpy, *device.adb[1:], f"--new-display={PANEL[0]}x{PANEL[1]}/360", "--no-window",
+              "--no-audio", "--no-vd-system-decorations", f"--record={session.out / 'hidden.mkv'}",
+              "--max-fps=2", "--video-bit-rate=1M"]
+    with background(screen, session.out / "scrcpy.log"):
+        time.sleep(4)
+        display = _hidden_display(session)
+        games.launch(device, "hades-vk", "dxvk", None, {}, [], offline=True, display=display,
+                     desktop=f"{HADES_SIZE[0]}x{HADES_SIZE[1]}")
+        time.sleep(60)
+        _press(session, display, 252, 880)  # Play
+        time.sleep(7)
+        _press(session, display, 780, 900)  # the save slot
+        time.sleep(40)
+        device.act(f"am display move-stack {_host_task(session)} 0")
+        time.sleep(2)
+    time.sleep(6)
+
+
+def hades(session: Session, tools: Tools) -> None:
+    device = session.device
+    session.on_end("Hades' window size, 2800x1840", lambda: set_hades_size(session, PANEL))
+    session.on_end("the Wine host app closed", lambda: device.shell(f"am force-stop {HOST_PACKAGE}"))
+    set_hades_size(session, HADES_SIZE)
+    # An app is frozen once the panel sleeps, wherever the app is shown
+    with Repeated(lambda: device.act("input keyevent KEYCODE_WAKEUP"), 8):
+        _enter_first_room(session, tools)
+        standing = _measure(session, "hades-standing")
+        clock = int(device.query(f"cat {GPU_CLOCK}")) // 1_000_000
+        session.shot("hades-standing")
+        session.found("1 Hades 1080p, standing", "pass" if standing.steady_60() else "fail",
+                      f"{standing}, GPU at {clock} MHz")
+        sides = cycle((700, 2100))
+
+        def strike_and_dash() -> None:
+            x = next(sides)
+            device.act(f"input swipe {x} 900 {x} 900 60; input keyevent KEYCODE_SPACE")
+
+        with Repeated(strike_and_dash, 0.1) as moving:
+            running = _measure(session, "hades-moving")
+            session.shot("hades-moving")
+        if moving.error:
+            raise RuntimeError(f"the moving part broke off: {moving.error}")
+        session.found("1 Hades 1080p, moving", "pass" if running.steady_60() else "fail", str(running))
+        session.found("1 Hades picture", "look",
+                      "hades-standing.png and hades-moving.png: whole, black bars above and below, "
+                      "Zagreus elsewhere in the second")
+    device.shell(f"am force-stop {HOST_PACKAGE}")
+
+
+def generator(session: Session, tools: Tools) -> None:
+    device = session.device
+    session.on_end("the frame generator's files removed", lambda: device.shell(f"rm -rf {DEVICE_DIR}"))
+    device.shell(f"rm -rf {DEVICE_DIR}; mkdir -p {DEVICE_DIR}")
+    device.push(tools.generator, f"{DEVICE_DIR}/bin")
+    device.shell(f"chmod 755 {DEVICE_DIR}/bin/opensu-framegen-pairs")
+    for height in ("1080", "720"):
+        device.push(tools.frames / height, f"{DEVICE_DIR}/{height}")
+        device.shell(f"mkdir {DEVICE_DIR}/out{height}; logcat -c")
+        said = device.query(
+            f"HOME={DEVICE_DIR} LD_LIBRARY_PATH={DEVICE_DIR}/bin {DEVICE_DIR}/bin/opensu-framegen-pairs "
+            f"--generator flow --measure time --in {DEVICE_DIR}/{height} --out {DEVICE_DIR}/out{height} 2>&1")
+        said += device.query("logcat -d | grep -E 'framegen|perf' || true")
+        (session.out / f"generator-{height}.txt").write_text(said)
+        spans = dict(re.findall(r"(ingest|generate) \d+x\d+ GPU time: p50 (\d+)", said))
+        if set(spans) != {"ingest", "generate"}:
+            raise RuntimeError(f"the generator gave no times at {height}p: {said[-200:]}")
+        spent = {name: int(ns) / 1e6 for name, ns in spans.items()}
+        both = sum(spent.values())
+        session.found(f"2 generator at {height}p", "pass" if both < GENERATOR_BUDGET_MS else "fail",
+                      f"{both:.2f} ms a real frame ({spent['ingest']:.2f} to take it, "
+                      f"{spent['generate']:.2f} for the one between), budget {GENERATOR_BUDGET_MS}")
+
+
+def panel_120(session: Session) -> None:
+    device = session.device
+    rates: set[int] = set()
+    with Repeated(lambda: rates.add(panel_rate(device.query("dumpsys display"))), 1) as reading:
+        folder = bench.measure(device, "swapchain-bench", "wined3d", "session-120", refresh=120)
+    if reading.error:
+        raise RuntimeError(f"the panel's rate could not be read: {reading.error}")
+    said = (folder / "swapchain_bench.txt").read_text()
+    (session.out / "panel-120.txt").write_text(said)
+    p50 = re.search(r"p50_ms ([\d.]+)", said)
+    if not p50:
+        raise RuntimeError(f"the bench gave no intervals: {said[:200]}")
+    reached = 120 in rates and float(p50[1]) < 9
+    session.found("3 panel at 120 Hz", "pass" if reached else "fail",
+                  f"panel at {sorted(rates)} Hz during the run; {' '.join(said.split())}")

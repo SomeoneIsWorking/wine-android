@@ -15,7 +15,8 @@ import time
 from pathlib import Path, PurePosixPath
 
 from . import host_apk, stage
-from .config import BUILD, HOST_PACKAGE, Toolchains
+from .config import BUILD, HOST_PACKAGE
+from .occupancy import Occupancy
 from .process import output, run
 
 
@@ -23,6 +24,7 @@ class Device:
     def __init__(self, serial: str | None) -> None:
         self.adb = ["adb", *(["-s", serial] if serial else [])]
         self.serial = serial or "default"
+        self.occupancy = Occupancy(self.query, BUILD / f"own-step-{self.serial}.json")
 
     def shell(self, command: str) -> None:
         run([*self.adb, "shell", command])
@@ -31,10 +33,34 @@ class Device:
         """Runs a shell command as adb's user; returns its output."""
         return output([*self.adb, "shell", command])
 
+    def act(self, command: str) -> None:
+        """Runs a command that wakes the device, starts an app or sends input, unless someone uses it."""
+        with self.occupancy.lock:
+            self.occupancy.check()
+            try:
+                self.shell(command)
+            finally:
+                self.occupancy.own_step_done()
+
+    def install(self, apk: Path) -> None:
+        """Puts an app's build over the installed one, unless someone uses the device."""
+        self.occupancy.check()  # an install closes the app
+        run([*self.adb, "install", "-r", apk])
+
+    def forward(self, port: int) -> int:
+        """A free port of this machine that leads to one of the device's."""
+        return int(output([*self.adb, "forward", "tcp:0", f"tcp:{port}"]))
+
+    def forget_port(self, port: int) -> None:
+        run([*self.adb, "forward", "--remove", f"tcp:{port}"])
+
+    def push(self, source: Path, target: str) -> None:
+        """Copies a host file or folder to a path adb's user may write."""
+        run([*self.adb, "push", source, target])
+
     def wake(self) -> None:
         """Turns the screen on with the keyguard dismissed; a hidden surface never presents."""
-        self.shell("input keyevent KEYCODE_WAKEUP")
-        self.shell("wm dismiss-keyguard")
+        self.act("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
         for _ in range(20):
             awake = "mWakefulness=Awake" in self.query("dumpsys power")
             if awake and "isKeyguardShowing=false" in self.query("dumpsys window"):
@@ -43,8 +69,7 @@ class Device:
         raise SystemExit("the screen stays off or locked; unlock the device and run again")
 
     def sleep(self) -> None:
-        self.shell("input keyevent KEYCODE_HOME")
-        self.shell("input keyevent KEYCODE_SLEEP")
+        self.act("input keyevent KEYCODE_HOME; input keyevent KEYCODE_SLEEP")
 
     def run_as(self, command: str) -> str:
         """Runs a shell command in the app's data directory as the app; returns its output."""
@@ -125,7 +150,6 @@ def push_stage(device: Device) -> None:
     record.write_text(json.dumps(current))
 
 
-def install(tc: Toolchains, serial: str | None) -> None:
-    device = Device(serial)
-    run([*device.adb, "install", "-r", host_apk.APK])
+def install(device: Device) -> None:
+    device.install(host_apk.APK)
     push_stage(device)
