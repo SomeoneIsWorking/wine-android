@@ -26,6 +26,7 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
 | What each render pass of a game costs the GPU (`session --only frame-cost`, re-harness `frame_cost.py`) | partial: checked on a PC, from the loading in win32u to the report; not yet run on a device (`docs/device-checks.md`) |
 | Repeatable benchmark (`bench/d3d11`) | partial: the D3D11 bench runs through the tool on the tablet; on 2026-12-16 the fork draws its 1800 frames at p50 9.8 ms, p99 14.7 ms (99.5 fps) with `dxvk-cs` at 99% of a core; on the PC under Wine with RADV about 1100 fps, `dxvk-cs` again at 97-99%; not yet run on the phone (`docs/plans/benchmarks.md`) |
 | Wine Mono | verified: 11.3.0 arm64 (`wine-mono-11.3.0-arm64.msi`, the SHA-256 `appwiz.cpl` pins) unpacked into `files/share/wine/mono/wine-mono-11.3.0`; Hades' .NET bug reporter runs on it. Without it the activity disables `mscoree` and a game with a mixed-mode DLL fails to load |
+| The engine as a download for openSU | partial: `build package` packs the stage without its test prefix as `wine-android-<version>-<revision>.tar.gz` (273 MB) with licences and its checksum (2026-12-24); not released, not yet run from openSU's folders |
 
 ## Wine changes (`SomeoneIsWorking/wine`, branch `android`)
 

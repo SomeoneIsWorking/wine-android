@@ -1,6 +1,6 @@
 """Builds Wine for Android and the host app, installs them on a device and starts games there.
 
-Build steps (`build all` runs them in order, all but host-d3d):
+Build steps (`build all` runs them in order, all but package and host-d3d):
   wine-tools   native Wine build tools                        -> build/wine-tools
   wine         Wine for aarch64-linux-android                 -> build/wine-android/install
   fex          FEX's libarm64ecfex.dll and libwow64fex.dll     -> build/fex-*/install
@@ -9,6 +9,7 @@ Build steps (`build all` runs them in order, all but host-d3d):
   reg-link     reg_link.exe, which makes a game's registry links -> build/reg-link
   stage        the tree WineActivity runs from                 -> build/stage
   apk          the host app (WineActivity, debuggable)         -> build/host-apk/winehost.apk
+  package      the stage as openSU downloads it (package.py)  -> build/package
   host-d3d     the fork's x86 ddraw, d3d9, wined3d, their tests and tests/ddraw-front for this
                machine's Wine                                  -> build/wine-host-d3d
 
@@ -73,6 +74,7 @@ from . import (
     host_apk,
     host_d3d,
     host_game,
+    package,
     profile,
     reg_link,
     session,
@@ -92,7 +94,7 @@ BUILD_STEPS = {
     "stage": stage.build,
     "apk": host_apk.build,
 }
-HOST_BUILD_STEPS = {"host-d3d": host_d3d.build}
+HOST_BUILD_STEPS = {"host-d3d": host_d3d.build, "package": package.build}
 
 
 def main() -> None:
