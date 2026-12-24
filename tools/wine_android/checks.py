@@ -58,6 +58,11 @@ CHECKS = {
         (WIN32U / "vulkan_passes.c",),
         WIN32U_FLAGS,
     ),
+    "swapchain-images": Check(
+        REPO / "tests/swapchain-images/swapchain_images_test.c",
+        (WIN32U / "vulkan_images.c",),
+        WIN32U_FLAGS,
+    ),
     "vulkan-layer": Check(
         REPO / "tests/vulkan-layer/vulkan_layer_test.c",
         (WIN32U / "vulkan_layer.c",),

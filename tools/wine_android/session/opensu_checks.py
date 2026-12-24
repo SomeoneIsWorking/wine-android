@@ -203,12 +203,14 @@ def loose_rom(session: Session, app: OpenSu, rom: Path) -> None:
     device.push(rom, f"{folder}/{rom.name}")
     games = int(str(app.ask("/state").get("games")))
     app.act("/settings/open", "Library/Add a ROM folder")
-    app.act("/input", "a")
-    time.sleep(2)
-    device.occupancy.own_apps |= PICKERS
+    device.occupancy.own_apps |= PICKERS  # before it opens: the watch may look at any moment
     try:
+        app.act("/input", "a")
+        time.sleep(2)
         _pick_folder(session)
     finally:
+        for picker in PICKERS:
+            device.shell(f"am force-stop {picker}")
         device.occupancy.own_apps -= PICKERS
     state = app.wait("one more game", lambda state: int(str(state.get("games"))) > games, 30)
     session.shot("57-added")
