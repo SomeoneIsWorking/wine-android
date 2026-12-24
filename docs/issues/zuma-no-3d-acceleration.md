@@ -132,6 +132,10 @@ on Fedora, where the first key held 1, turning Hi-Res off came back on
 (`scratch/game-host/hires-toggle-155640`). `NeedsConfirmation` plays no part: the game writes it and
 never reads it.
 
+Since 2026-12-24 fumarole's launcher makes this link (`src/launcher`, from the game's `partner.xml`), and `wine.inf` in the
+Wine fork has the id and the layer below, so `reg_links`, `reported_gpu`, `compat_layer` and `src/reg-link` are gone from
+here. What follows is how they were found and shown.
+
 Fix, in the game's own entry as decided by the coordinator on 2026-12-22: `reg_links` in
 `tools/wine_android/games.py` lists HKCU keys that become registry links (`REG_LINK`) before a start,
 and `src/reg-link` makes them. A plain key is merged into the target first and the target's values

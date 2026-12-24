@@ -59,8 +59,7 @@ the vendor from `EnumDisplayDevices` before Direct3D is up.
 
 Built on 2026-12-22: win32u reads the string value `ReportedGpu` ("vendor:device" in hexadecimal) from
 `HKCU\Software\Wine\AppDefaults\<exe>\X11 Driver`, as its other per-app settings, and
-`NtUserEnumDisplayDevices` returns that id and its name. `reported_gpu` in a game's entry in `games.py`
-sets it before a start. On the tablet the game now chooses Hi-Res by itself
+`NtUserEnumDisplayDevices` returns that id and its name. For Zuma's Revenge `wine.inf` in the fork sets it. On the tablet the game now chooses Hi-Res by itself
 (`docs/issues/zuma-no-3d-acceleration.md`).
 
 ## Proof

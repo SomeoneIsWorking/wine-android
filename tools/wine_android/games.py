@@ -20,7 +20,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import reg_link
 from .config import HOST_PACKAGE, REPO, Toolchains
 
 if TYPE_CHECKING:
@@ -29,7 +28,6 @@ if TYPE_CHECKING:
 RENDERERS = ("wined3d", "dxvk")
 ACTIVITY = f"{HOST_PACKAGE}/org.winehq.wine.WineActivity"
 PREFIX = "files/prefix"
-COMPAT_LAYERS = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
 
 
 @dataclass(frozen=True)
@@ -42,12 +40,6 @@ class Game:
     args: tuple[str, ...] = field(default=())
     host_app: str = ""  # its folder under fumarole's apps on this machine, for game-host
     process_dir: str = ""  # under C:\, the folder its game process runs from when a wrapper copies it there
-    # HKCU keys made registry links before a start, (key, target): a bug of the game's own splits its settings
-    reg_links: tuple[tuple[str, str], ...] = ()
-    # (exe, "vendor:device"): the PCI id win32u reports to a process whose own checks want a known vendor
-    reported_gpu: tuple[str, str] | None = None
-    # (exe, layer): a Windows compatibility layer, such as HIGHDPIAWARE
-    compat_layer: tuple[str, str] | None = None
 
 
 GAMES = {
@@ -71,12 +63,6 @@ GAMES = {
         args=("-changedir",),
         host_app="Zuma's Revenge",
         process_dir=r"ProgramData\PopCap Games\ZumasRevenge",
-        # start-up reads Hi-Res from the first key, before partner.xml moves its settings to the second
-        reg_links=((r"Software\PopCap\ZumasRevenge", r"Software\SteamPopCap\ZumasRevenge"),),
-        # compat.cfg offers Hi-Res only on an NVIDIA or ATI vendor id; the id DXVK's d3d9 reports too
-        reported_gpu=("popcapgame1.exe", "1002:73df"),
-        # and only on a screen 1000 pixels high, which the device's DPI scales down for an unaware process
-        compat_layer=("popcapgame1.exe", "~ HIGHDPIAWARE"),
     ),
     "zuma-deluxe": Game(
         exe="Zuma.exe",
@@ -165,13 +151,6 @@ def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str
     lines = ["@echo off", "mkdir C:\\logs 2>nul"]
     lines += [f"set {name}={value}" for name, value in env.items()]
     lines.append('reg add "HKCU\\Software\\Wine\\Direct3D" /v renderer /d vulkan /f >nul')
-    lines += [f'C:\\{reg_link.FOLDER}\\{reg_link.EXE} "{key}" "{target}"' for key, target in game.reg_links]
-    if game.reported_gpu:
-        exe, gpu = game.reported_gpu
-        lines.append(f'reg add "HKCU\\Software\\Wine\\AppDefaults\\{exe}\\X11 Driver" /v ReportedGpu /d {gpu} /f >nul')
-    if game.compat_layer:
-        exe, layer = game.compat_layer
-        lines.append(f'reg add "HKCU\\{COMPAT_LAYERS}" /v {exe} /d "{layer}" /f >nul')
     lines += [f'reg add "HKCU\\{key}" /v {value} /t REG_DWORD /d {data} /f >nul' for key, value, data in reg]
     overrides = ",".join(game.dlls)
     if renderer == "wined3d":

@@ -5,7 +5,6 @@
     prefix/drive_c/dxvk/x64, x32, arm64ec
                                    the DXVK fork's DLLs, copied beside a game (games.py)
     prefix/drive_c/bench           the benchmark programs (bench.py)
-    prefix/drive_c/wine-android    reg_link.exe (reg_link.py)
 """
 
 from __future__ import annotations
@@ -14,7 +13,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import assets, bench, dxvk, fex, reg_link, wine
+from . import assets, bench, dxvk, fex, wine
 from .config import BUILD, Toolchains
 
 STAGE = BUILD / "stage"
@@ -51,4 +50,3 @@ def build(tc: Toolchains) -> None:
     _link(dxvk.INSTALL / "revision", DXVK_DIR)
     for program in bench.programs():
         _link(program, STAGE / "prefix/drive_c/bench")
-    _link(reg_link.program(reg_link.DEVICE_ARCH), STAGE / "prefix/drive_c" / reg_link.FOLDER)

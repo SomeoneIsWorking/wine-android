@@ -6,7 +6,6 @@ Build steps (`build all` runs them in order, all but package and host-d3d):
   fex          FEX's libarm64ecfex.dll and libwow64fex.dll     -> build/fex-*/install
   dxvk         the DXVK fork as Wine PE DLLs                    -> build/dxvk-pe/install
   bench        the benchmark programs (bench/)                 -> build/bench
-  reg-link     reg_link.exe, which makes a game's registry links -> build/reg-link
   stage        the tree WineActivity runs from                 -> build/stage
   apk          the host app (WineActivity, debuggable)         -> build/host-apk/winehost.apk
   package      the stage as openSU downloads it (package.py)  -> build/package
@@ -76,7 +75,6 @@ from . import (
     host_game,
     package,
     profile,
-    reg_link,
     session,
     stage,
     wine,
@@ -90,7 +88,6 @@ BUILD_STEPS = {
     "fex": fex.build,
     "dxvk": dxvk.build,
     "bench": bench.build,
-    "reg-link": reg_link.build,
     "stage": stage.build,
     "apk": host_apk.build,
 }

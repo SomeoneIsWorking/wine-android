@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import dxvk, host_d3d, host_prefix, reg_link
+from . import dxvk, host_d3d, host_prefix
 from .config import BUILD, REPO, Toolchains
 from .games import FUMAROLE_FILES, GAMES, launch_command, steam_env
 
@@ -158,8 +158,6 @@ def run(tc: Toolchains, name: str, label: str, renderer: str, values: list[list[
     _stage(tc, game.folder, app)
     if game.process_dir:
         _stage_d3d(game.process_dir, game.arch, d3d)
-    for key, target in game.reg_links:
-        subprocess.run(["wine", reg_link.program(reg_link.HOST_ARCH), key, target], env=env, check=True)
     for key, value, data in values:
         subprocess.run(["wine", "reg", "add", f"HKCU\\{key}", "/v", value, "/t", "REG_DWORD", "/d", data, "/f"],
                        env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
