@@ -23,7 +23,7 @@ from .stage import DXVK_DIR, STAGE
 
 OUT = BUILD / "package"
 # Raised for a release of the same Wine with other changes; back to 1 with a new Wine.
-REVISION = 1
+REVISION = 2
 SOURCE = "https://github.com/SomeoneIsWorking/wine-android"
 LICENCES = {
     "wine-LICENSE": WINE_SRC / "LICENSE",
