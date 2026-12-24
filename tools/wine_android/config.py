@@ -31,6 +31,7 @@ class Toolchains:
     fumarole_windows: Path
     fumarole_config: Path
     fumarole_apps: Path
+    frame_cost: Path
     jobs: int
 
     @staticmethod
@@ -49,6 +50,9 @@ class Toolchains:
                 "XDG_CONFIG_HOME", home / ".config"
             ) / "fumarole",
             fumarole_apps=_path("XDG_DATA_HOME", home / ".local/share") / "fumarole/apps",
+            frame_cost=_path(
+                "WINE_ANDROID_FRAME_COST", home / "repo/shared/re-harness/tools/frame_cost.py"
+            ),
             jobs=int(os.environ.get("WINE_ANDROID_JOBS", "8")),
         )
 

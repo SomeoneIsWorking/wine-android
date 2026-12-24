@@ -5,16 +5,20 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.wine_android import device, occupancy
-from tools.wine_android.session import frames, run
+from tools.wine_android import device, frame_cost, occupancy
+from tools.wine_android.config import Toolchains
+from tools.wine_android.session import frames, run, wine_checks
 
 FAKE_ADB = Path(__file__).with_name("fake_adb.py")
 LAUNCHER = "com.huawei.android.launcher/com.huawei.android.launcher.drawer.DrawerLauncher"
@@ -152,6 +156,96 @@ class Run(FakeDevice):
             time.sleep(1)
 
         self.assertTrue(self.session().run({"one": pad}))
+
+
+class FakeGame:
+    """Hades with the layer in it: writes a batch of frames every 20 ms into the layer's folder, a pass
+    of 9 ms and, but for a variant B without timestamps, the 0.1 ms they cost."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.settings = dict(line.split("=") for line in (folder / "settings").read_text().splitlines())
+        self._ended = threading.Event()
+        self._thread = threading.Thread(target=self._play)
+
+    def _play(self) -> None:
+        with (self.folder / "batches.jsonl").open("a") as out:
+            turn = 0
+            while not self._ended.wait(0.02):
+                variant = "B" if self.settings.get("alternate") == "1" and turn % 2 else "A"
+                spent = 9.0 + 0.001 * (turn % 3)
+                work = {"name": "untimed", "ms": spent} if variant == "B" else {
+                    "name": "pass 1920x1080", "ms": spent + 0.1}
+                batch = {"variant": variant, "frames": 60, "wallMs": 16.7, "coreMhz": 0, "memoryMhz": 0,
+                         "celsius": 0, "watts": 0, "busyPercent": 0, "missed": 0,
+                         "works": [work | {"runs": 1, "draws": 530, "triangles": 1000}], "threads": []}
+                out.write(json.dumps(batch) + "\n")
+                out.flush()
+                turn += 1
+            out.write('{"variant":"A","fra')
+
+    def __enter__(self) -> FakeGame:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._ended.set()
+        self._thread.join()
+
+
+class FrameCost(FakeDevice):
+    """The step that measures Hades' GPU frame, with re-harness's own frame_cost.py reading its runs."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.app = self.folder / "app"
+        self.app.mkdir()
+        self.tell("clock", "750000000\n")
+        self.layer = self.folder / "built.so"
+        self.layer.write_bytes(b"\x7fELF layer")
+        tc = Toolchains.from_env()
+        self.tools = wine_checks.Tools("scrcpy", Path(), Path(), Path(), frame_cost.Tool(tc.frame_cost, tc.ndk))
+        self.starts: list[dict[str, str]] = []
+        self.play = FakeGame
+        self.enterContext(mock.patch.object(wine_checks, "_first_room", self.first_room))
+
+    @contextlib.contextmanager
+    def first_room(self, _session: run.Session, _tools: wine_checks.Tools, env: dict[str, str]):
+        layer = Path(env["WINE_VULKAN_LAYER"])
+        self.assertEqual(layer.read_bytes(), self.layer.read_bytes())
+        with self.play(layer.parent) as game:
+            self.starts.append(game.settings)
+            time.sleep(0.1)
+            yield
+
+    def measure(self) -> tuple[run.Session, str]:
+        session = run.Session(self.device, "test")
+        session.run({"frame-cost": lambda held: wine_checks.hades_frame_cost(held, self.tools, self.layer)})
+        return session, (session.out / "result.txt").read_text()
+
+    def test_its_run_is_fetched_and_read(self) -> None:
+        session, said = self.measure()
+        self.assertRegex(said, r"1 Hades' GPU frame +pass +hades-frame: a frame takes 16.70 ms")
+        self.assertRegex(said, r"without timestamps +pass +B costs 1.1% less graphics work a frame \(-0.100 ms")
+        whole = (session.out / "hades-frame.txt").read_text()
+        self.assertIn("clock 750 MHz", whole)
+        self.assertRegex(whole, r"9\.\d+ ms +54.5%  pass 1920x1080")
+        self.assertEqual([{"program": "Hades.exe", "pictures": "0"},
+                          {"program": "Hades.exe", "pictures": "0", "alternate": "1", "untimed": "1"}], self.starts)
+        self.assertFalse((session.out / "hades-frame" / "libframe_cost.so").exists())
+        self.assertFalse((self.app / frame_cost.FOLDER).exists())
+
+    def test_a_refusal_is_told(self) -> None:
+        def refused(folder: Path) -> contextlib.nullcontext[FakeGame]:
+            (folder / "refused").write_text("Maleoon 910 writes no timestamps on queue family 0\n")
+            return contextlib.nullcontext(FakeGame(folder))
+
+        with mock.patch.object(self, "play", refused):
+            self.assertIn("refused to measure: Maleoon 910 writes no timestamps", self.measure()[1])
+
+    def test_a_wine_without_the_hook_is_told(self) -> None:
+        with mock.patch.object(self, "play", lambda folder: contextlib.nullcontext(FakeGame(folder))):
+            self.assertIn("the installed Wine may lack win32u's vulkan_layer.c", self.measure()[1])
 
 
 class Figures(unittest.TestCase):

@@ -1,10 +1,13 @@
 """A stand-in for adb: answers what the device tools ask from a folder of canned answers, and writes
-down every command. FAKE_DEVICE names the folder: `power`, `stacks`, `events` (followed as it grows)
-and any file named for the command it answers; `commands` is the record."""
+down every command. FAKE_DEVICE names the folder: `power`, `stacks`, `events` (followed as it grows),
+`clock` (the GPU's) and `app`, the app's data directory, where what it is asked to do as the app is
+really done; `commands` is the record of the rest."""
 
 from __future__ import annotations
 
 import os
+import shlex
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -22,6 +25,11 @@ def follow(path: Path) -> None:
 
 def main() -> None:
     folder = Path(os.environ["FAKE_DEVICE"])
+    # adb joins a shell command's arguments, and keeps those of exec-in and exec-out apart
+    kind, *arguments = sys.argv[1:]
+    asked = shlex.split(" ".join(arguments)) if kind == "shell" and "run-as" in arguments[0] else arguments
+    if asked[:1] == ["run-as"]:
+        sys.exit(subprocess.run(asked[2:], cwd=folder / "app").returncode)
     command = " ".join(sys.argv[1:]).removeprefix("shell ")
     if command == "getevent -l":
         follow(folder / "events")
@@ -31,6 +39,9 @@ def main() -> None:
         return
     if command == "am stack list":
         print((folder / "stacks").read_text())
+        return
+    if command.startswith("cat ") and command.endswith("/cur_freq"):
+        print((folder / "clock").read_text())
         return
     with (folder / "commands").open("a") as record:
         record.write(command + "\n")

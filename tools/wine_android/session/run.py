@@ -48,7 +48,9 @@ class Session:
         self._write()
 
     def on_end(self, what: str, action: Callable[[], object], disturbs: bool = False) -> None:
-        self._restores.append(Restore(what, action, disturbs))
+        """Puts `what` back when the session ends, once however many steps ask for it."""
+        if all(kept.what != what for kept in self._restores):
+            self._restores.append(Restore(what, action, disturbs))
 
     def shot(self, name: str) -> Path:
         path = self.out / f"{name}.png"

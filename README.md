@@ -44,6 +44,8 @@ Built with AI assistance (Claude and other LLMs).
   (`docs/device-checks.md`).
 - `tests/buffer-cache`: a host check of `wineandroid.drv`'s buffer cache (`check buffer-cache`).
 - `tests/render-passes`: a host check of win32u's render pass merger (`check render-passes`).
+- `tests/vulkan-layer`: a host check of win32u's loading of a Vulkan layer, with frame_cost's layer
+  (`check vulkan-layer`).
 - `tests/dxvk-native`: a D3D11 program for DXVK native built for Android, which checks the fork on
   a device's Vulkan driver without Wine.
 - `tests/vk-interface`: a plain Vulkan program that checks stage interfaces and `gl_DrawID` on a

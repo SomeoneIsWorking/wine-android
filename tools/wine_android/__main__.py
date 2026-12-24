@@ -52,7 +52,8 @@ Host commands:
   check NAME              builds and runs a host check of fork code (checks.py)
 
 Toolchains: WINE_ANDROID_NDK, ANDROID_HOME, WINE_ANDROID_LLVM_MINGW, WINE_ANDROID_DEPS (FreeType
-and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, XDG_DATA_HOME (fumarole's apps), WINE_ANDROID_JOBS.
+and GnuTLS for Android, README), WINE_ANDROID_FUMAROLE_WINDOWS, XDG_DATA_HOME (fumarole's apps),
+WINE_ANDROID_FRAME_COST (re-harness tools/frame_cost.py), WINE_ANDROID_JOBS.
 """
 
 from __future__ import annotations
@@ -67,6 +68,7 @@ from . import (
     device,
     dxvk,
     fex,
+    frame_cost,
     games,
     host_apk,
     host_d3d,
@@ -217,7 +219,8 @@ def main() -> None:
     elif args.command == "act":
         target.act(args.shell_command)
     elif args.command == "session":
-        tools = session.Tools(args.scrcpy, args.generator, args.frames, args.vkcaps)
+        tools = session.Tools(args.scrcpy, args.generator, args.frames, args.vkcaps,
+                              frame_cost.Tool(tc.frame_cost, tc.ndk))
         apks = session.Apks(args.apk, args.debuggable_apk)
         if not session.unattended(target, args.label, args.only, tools, apks, args.rom, args.stream_game):
             sys.exit(1)
@@ -225,7 +228,7 @@ def main() -> None:
         if not x87.compare(args.reference, args.other):
             sys.exit(1)
     elif args.command == "check":
-        checks.check(args.name)
+        checks.check(args.name, tc)
     elif args.command == "game-host":
         host_game.run(tc, args.game, args.label, args.renderer, args.reg, args.seconds, args.interval,
                      args.winedebug, host_game.actions(args.click, args.key), args.d3d, args.offline)

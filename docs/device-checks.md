@@ -24,7 +24,7 @@ person; the result names those.
 
 ## The session
 
-`session LABEL` (`tools/wine_android/session`) runs these in order, about ten minutes, with the media volume at 0, and
+`session LABEL` (`tools/wine_android/session`) runs these in order, about fifteen minutes, with the media volume at 0, and
 writes `scratch/session/LABEL-<time>/result.txt`: a line for each check with pass, fail, look (a person judges the
 named pictures) or not run, then what was put back. `--only STEP` runs one step.
 
@@ -32,17 +32,42 @@ named pictures) or not run, then what was put back. `--only STEP` runs one step.
 |---|---|---|
 | `host` | installs the host app and what changed in the stage | |
 | `hades` | Hades at 1920x1080 driven to its first room on a hidden display, moved to the panel, 20 s standing and 20 s striking and dashing | at most one frame interval in 200 is longer than 25 ms |
+| `frame-cost` | what each render pass of that room costs the GPU, 24 batches of 60 frames, then in a second start what the timing itself costs (below) | both runs were fetched and read |
 | `textures` | `tests/vkcaps`: what a BC3 texture, the format of all of Hades' art, takes in memory | BC3 takes 8 bits a texel, so the driver does not decode it |
 | `generator` | openSU's `flow` on 12 frames at 1080p and 720p, its GPU time | under 8.3 ms a real frame |
 | `panel` | `swapchain-bench` with the panel asked for 120 Hz | the panel is at 120 Hz and p50 is under 9 ms |
 | `opensu` | the release-signed openSU build installed in place, then openSU's records 57 (a folder with one loose ROM), 56 (crt-1tap-bloom), 61 (a virtual pad hides the touch controls), 59 (embedded runner) and, with `--stream-game ID`, 58 (a 90 s stream) | each in its line |
 
-Put back at the end: Hades' window size to 2800x1840, openSU's ROM folders, runner and shader settings, the
+Put back at the end: Hades' window size to 2800x1840, the timing layer and its runs removed, openSU's ROM folders, runner and shader settings, the
 debuggable openSU build replaced by the plain one, the pushed files, the volume, and the screen off.
 
 It needs scrcpy, `opensu-framegen-pairs` for arm64 with its libraries, the PNG frames, `tests/vkcaps` built with the NDK's
 clang (`-lvulkan`), the two openSU APKs of
 one version and a ROM free to copy (`session --help`).
+
+## What a frame costs the GPU
+
+`session LABEL --only frame-cost` measures with re-harness's `frame_cost.py` (its `docs/frame-cost.md`; found through
+`WINE_ANDROID_FRAME_COST`, by default the checkout beside this one). **Not yet run on a device**, and it needs an
+installed Wine with `dlls/win32u/vulkan_layer.c`: `build wine stage`, then the step `host`. Without that it fails
+with "the layer timed nothing".
+
+- Before the device is touched it builds the layer with the NDK. The layer and its settings go into the app's
+  `files/frame-cost`, and `winestart.cmd` names it in `WINE_VULKAN_LAYER`. Wine executes the game's process itself, so
+  Android's own way of enabling layers does not reach it. A library named `libvulkan.so` in Wine's folder would not do
+  either: `libhwui.so`, which uses the system's one, is in that process too (`maps.txt` of a `profile` run), and the
+  linker takes whichever of that name came first.
+- The layer lies below win32u's merging of render passes and times the passes the driver gets.
+- An app may not read the GPU's clock, adb's shell may: the step reads it each second beside the run and puts its mean
+  into the run's `readings.json`.
+- Kept in the session's folder: the runs `hades-frame` and `hades-timing`, with their reports in the `.txt` of the same
+  name. Read again with `frame_cost.py hotspots scratch/session/LABEL-<time>/hades-frame --last 24`.
+- A pass's figure means something else on a tile-based chip than on a desktop's: re-harness `docs/frame-cost.md`,
+  Tile-based chips. `hades-timing` says how much the timestamps slow the frame; if that is more than the difference
+  looked for, the figures only rank the passes.
+
+`check vulkan-layer` runs the way the layer is loaded on this machine: win32u's code, the layer beside its settings, and
+Mesa's processor driver.
 
 ## By a person
 
