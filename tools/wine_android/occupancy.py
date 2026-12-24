@@ -20,6 +20,9 @@ from .config import HOST_PACKAGE
 
 RECENT_MS = 5 * 60 * 1000
 IDLE_FRONT = ("com.huawei.android.launcher", "com.android.systemui", HOST_PACKAGE)
+# openSU keeps the screen on, so it stays shown long after the player has gone. A pad or a finger on it is use.
+LEFT_OPEN = "io.github.someoneisworking.opensu"
+LEFT_MS = 10 * 60 * 1000
 # A touch, key or cover switch; other axes may be sensors
 TOUCHED = re.compile(r"EV_KEY|EV_SW|ABS_MT_")
 
@@ -79,6 +82,8 @@ class Occupancy:
             # After a restart the uptime begins again, below the kept one
             if ago < RECENT_MS and not at <= self._own_time() <= at + ago:
                 raise InUse(f"the device is in use: it was last used {ago // 1000} s ago")
+            if ago > LEFT_MS and front_app(self.query("am stack list")) == LEFT_OPEN:
+                self.own_apps.add(LEFT_OPEN)
             self.check_front(power)
 
 
