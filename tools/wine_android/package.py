@@ -6,13 +6,14 @@
         LICENSES
 
 -> build/package/<name>.tar.gz and <name>.sha512sum, which openSU looks for in a release of that name. No file is
-a hard link, which an app's storage refuses.
+a hard link, which an app's storage refuses, and none names the home directory it was built under.
 """
 
 from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import shutil
 import tarfile
 from pathlib import Path
@@ -48,6 +49,14 @@ def name() -> str:
     return f"wine-android-{version}-{REVISION}"
 
 
+def _homeless(held: bytes, home: str) -> bytes:
+    """`held` with `home`, which compilers write into what they build, replaced by a path as long."""
+    stand_in = "/" + "build".ljust(len(home) - 1, "_")[: len(home) - 1]
+    for encoding in ("utf-8", "utf-16-le"):
+        held = held.replace(home.encode(encoding), stand_in.encode(encoding))
+    return held
+
+
 def _plain(entry: tarfile.TarInfo) -> tarfile.TarInfo:
     entry.uid = entry.gid = 0
     entry.uname = entry.gname = ""
@@ -59,7 +68,11 @@ def _add_tree(tar: tarfile.TarFile, tree: Path, under: str) -> None:
         if path.is_dir() and not path.is_symlink():
             continue
         tar.inodes.clear()  # each file whole, though the stage links them to the build trees
-        tar.add(path, f"{under}/{path.relative_to(tree).as_posix()}", filter=_plain)
+        entry = _plain(tar.gettarinfo(path, f"{under}/{path.relative_to(tree).as_posix()}"))
+        if entry.isreg():
+            tar.addfile(entry, io.BytesIO(_homeless(path.read_bytes(), str(Path.home()))))
+        else:
+            tar.addfile(entry)
 
 
 def build(_: Toolchains) -> None:
