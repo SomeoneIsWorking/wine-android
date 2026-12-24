@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import re
 import subprocess
 import threading
 import time
@@ -12,6 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import sound
 from ..config import REPO
 from ..device import Device
 from ..occupancy import InUse, Watch
@@ -63,15 +63,6 @@ class Session:
         packed = base64.b64encode(script.encode()).decode()
         return self.device.query(f"run-as {package} sh -c 'echo {packed} | base64 -d | sh'")
 
-    def _silence(self) -> None:
-        """No sound from here on; without that the session does not start."""
-        volume = "cmd media_session volume --stream 3"
-        loud = re.search(r"volume is (\d+)", self.device.query(f"{volume} --get"))
-        if not loud:
-            raise InUse("the device does not tell its volume, so its sound cannot be put off")
-        self.on_end(f"the media volume, {loud[1]}", lambda: self.device.shell(f"{volume} --set {loud[1]}"))
-        self.device.shell(f"{volume} --set 0")
-
     def run(self, steps: dict[str, Callable[[Session], None]]) -> bool:
         """Runs the steps in order; a failing one does not keep the next from running, a person does.
         Returns whether every step ran."""
@@ -79,10 +70,13 @@ class Session:
         left = list(steps)
         watch = None
         try:
+            loud = sound.volume(self.device.query)
             self.device.occupancy.check()
+            if loud:  # first of all, so put back last: every step of the tool's own mutes
+                self.on_end(f"the media volume, {loud}",
+                            lambda: self.device.shell(f"{sound.VOLUME} --set {loud}"))
             watch = Watch(self.device.adb, self.device.occupancy, PAD_NAME)
             self.on_end("the screen off", self.device.sleep, disturbs=True)
-            self._silence()
             for name, step in steps.items():
                 print(f"== {name}", flush=True)
                 try:

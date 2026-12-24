@@ -51,6 +51,7 @@ class FakeDevice(unittest.TestCase):
         self.tell("events", 'add device 1: /dev/input/event3\n  name:     "touchscreen"\n')
         self.tell("stacks", stacks(LAUNCHER))
         self.tell("power", power(900_000, 600_000))
+        self.tell("volume", "0")
 
     def tell(self, name: str, text: str) -> None:
         (self.folder / name).write_text(text)
@@ -64,6 +65,18 @@ class Guard(FakeDevice):
     def test_acts_on_a_device_left_alone(self) -> None:
         self.device.act("input tap 1 1")
         self.assertEqual(self.commands(), ["input tap 1 1"])
+
+    def test_mutes_before_it_acts(self) -> None:
+        self.tell("volume", "5")
+        self.device.act("input tap 1 1")
+        self.assertEqual(self.commands(), ["input keyevent 164", "input tap 1 1"])
+
+    def test_leaves_a_device_that_stays_loud(self) -> None:
+        self.tell("volume", "5")
+        self.tell("no-mute", "")
+        with self.assertRaisesRegex(SystemExit, "sound does not go off"):
+            self.device.act("input tap 1 1")
+        self.assertEqual(self.commands(), ["input keyevent 164"])
 
     def test_leaves_a_device_used_lately(self) -> None:
         self.tell("power", power(900_000, 60_000, awake=False))
@@ -126,14 +139,14 @@ class Run(FakeDevice):
                 events.write("/dev/input/event3: EV_ABS       ABS_MT_POSITION_X    000001f4\n")
             time.sleep(20)
 
+        self.tell("volume", "5")
         session = self.session()
         started = time.monotonic()
         ran = session.run({"one": touched, "two": lambda _: order.append("two")})
         self.assertFalse(ran)
         self.assertLess(time.monotonic() - started, 10)
         self.assertEqual(order, ["size"])
-        volume = "cmd media_session volume --stream 3"
-        self.assertEqual(self.commands(), [f"{volume} --get", f"{volume} --set 0", f"{volume} --set 5"])
+        self.assertEqual(self.commands(), ["input keyevent 164", "cmd media_session volume --stream 3 --set 5"])
         said = self.result(session)
         self.assertRegex(said, "one +not run +the device is in use: someone touched it")
         self.assertRegex(said, "two +not run")

@@ -14,6 +14,9 @@ a device, starts an app or sends input, asks it first and stops with a message w
 
 `act COMMAND` runs a shell command under the same rule.
 
+The same question mutes the device (`sound.py`): it presses the mute key when the media volume does not read 0, reads
+it again, and stops with a message if it still is not. The device stays muted; only a session puts the volume back.
+
 A session also follows the device while it runs (`Watch`): a touch, a key or a cover switch from the
 device's own input devices (`getevent`, which adb's input never passes through), or another app in front, ends
 the run at once, wherever it is. What it changed is put back, except what would close or open an app in front of the
@@ -24,7 +27,7 @@ person; the result names those.
 
 ## The session
 
-`session LABEL` (`tools/wine_android/session`) runs these in order, about fifteen minutes, with the media volume at 0, and
+`session LABEL` (`tools/wine_android/session`) runs these in order, about fifteen minutes, and
 writes `scratch/session/LABEL-<time>/result.txt`: a line for each check with pass, fail, look (a person judges the
 named pictures) or not run, then what was put back. `--only STEP` runs one step.
 

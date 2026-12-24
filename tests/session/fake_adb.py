@@ -1,5 +1,5 @@
 """A stand-in for adb: answers what the device tools ask from a folder of canned answers, and writes
-down every command. FAKE_DEVICE names the folder: `power`, `stacks`, `events` (followed as it grows),
+down every command. FAKE_DEVICE names the folder: `power`, `stacks`, `volume` (which the mute key turns to 0), `events` (followed as it grows),
 `clock` (the GPU's) and `app`, the app's data directory, where what it is asked to do as the app is
 really done; `commands` is the record of the rest."""
 
@@ -40,14 +40,17 @@ def main() -> None:
     if command == "am stack list":
         print((folder / "stacks").read_text())
         return
+    if command == "cmd media_session volume --stream 3 --get":
+        print(f"[V] volume is {(folder / 'volume').read_text()} in range [0..15]")
+        return
     if command.startswith("cat /sys/"):
         for file in command.split()[1:]:
             print((folder / "clock").read_text().strip() if file.endswith("/cur_freq") else "0")
         return
     with (folder / "commands").open("a") as record:
         record.write(command + "\n")
-    if command.endswith("--get"):
-        print("[V] volume is 5 in range [0..15]")
+    if command == "input keyevent 164" and not (folder / "no-mute").exists():
+        (folder / "volume").write_text("0")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 
+from . import sound
 from .config import HOST_PACKAGE
 
 RECENT_MS = 5 * 60 * 1000
@@ -76,6 +77,7 @@ class Occupancy:
             raise InUse(f"the device is in use: {app} is on its screen")
 
     def check(self) -> None:
+        """Ends the program if somebody uses the device or its sound cannot be put off."""
         with self.lock:
             power = self.query("dumpsys power")
             at, ago = last_activity(power)
@@ -85,6 +87,8 @@ class Occupancy:
             if ago > LEFT_MS and front_app(self.query("am stack list")) == LEFT_OPEN:
                 self.own_apps.add(LEFT_OPEN)
             self.check_front(power)
+            if sound.mute(self.query):
+                self.own_step_done()
 
 
 class Watch:
