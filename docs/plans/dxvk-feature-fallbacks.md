@@ -203,6 +203,9 @@ Order on the Maleoon, one fork commit each:
      (unsigned and signed, plus a reserved mode) back as texels against bcdec's decode; on
      RADV with the feature and with it hidden, and on the tablet, every block matches, and
      reading BC6H as signed when it is unsigned fails every BC6H check.
+   - Done (2026-12-24): the Maleoon 910 samples BC1, BC2 and BC3 right though its driver reports none
+     (`tests/vkcaps`), so those images are used as they are. `DxvkAdapter::getUnreportedFormatPeer` names the
+     device and the ETC2 format whose features and limits stand in for the driver's missing answer.
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
