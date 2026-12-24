@@ -206,6 +206,32 @@ Order on the Maleoon, one fork commit each:
    - Done (2026-12-24): the Maleoon 910 samples BC1, BC2 and BC3 right though its driver reports none
      (`tests/vkcaps`), so those images are used as they are. `DxvkAdapter::getUnreportedFormatPeer` names the
      device and the ETC2 format whose features and limits stand in for the driver's missing answer.
+   - Done (2026-12-24): without BC but with `textureCompressionASTC_LDR`, a 2D BC7 image is an ASTC 4x4 image
+     (`getBcAstcFormat`), which takes the memory of BC7 instead of four times that. An upload runs a compute
+     shader (`DxvkMetaBcToAstcCopy`, `DxvkContext::copyBufferToImageAstc`) whose workgroups of 64 encode sixteen blocks
+     each, so that they fill a subgroup. The four invocations of a block each decode four texels (`DxvkBcDecoder`) and try
+     one of four encodings (`DxvkAstcEncoder`: one line, two partitions or two weight planes). Which four depends on
+     whether the block has alpha or a partition, and the partition and the second plane are those of the BC7 block. All
+     four then pack the one with the least error into a buffer that is copied into the image. Blocks of one color are exact.
+     Eight encodings that are the same for all blocks gained 0.4 dB for twice the work.
+     The shader has loops (`DxvkBuiltInShader::emitLoop`): written out it had 8500 instructions, which the Maleoon's
+     compiler took 10 to 18 s for at every start and ran 17 times slower than the loops.
+     Zero is not a valid ASTC block, so a new image is filled with transparent void extents. 3D images and the other BC
+     formats are still decoded, and reading back is still refused.
+     `d3d11_bc7` checks uploads, mips below 4x4, partial updates, copies and sRGB views, and prints the PSNR for a file of
+     blocks. Over 150 Hades textures it is 46.3 dB (38.9 dB for the worst one, 40.9 dB for blocks with alpha and 43.6 dB
+     for opaque ones without those of one color; a BC3-class encoder gets 37.0 dB and 35.0 dB on the same blocks).
+     On the tablet the pixels are the same, all checks pass, 134,912 blocks that are not of one color take about 60 ms of
+     GPU time, and the first upload with its compile 0.3 to 1.2 s. Hades' menu, which ended openSU when it loaded
+     (available memory went from 6.5 GB to 0.8 GB in ten seconds), loads and leaves 3.5 GB available at its lowest
+     (2026-12-25). A room in the game is not tried yet.
+     To run it on a desktop: RADV offers ASTC with `vk_require_astc=true`, and `dxvk.hideFeatures =
+     textureCompressionBC` hides BC. RADV emulates ASTC and ignores the format of an sRGB view of a UNORM image, so that
+     one check fails there.
+   - Done (2026-12-24): typeless BC textures without BC support take sRGB views (they were refused), and a copy from an
+     uncompressed texture into a BC one decodes or encodes the blocks (they were copied as texels). Uploads that decode in a
+     pixel shader read texel buffers at the 256-byte alignment the Maleoon needs, which
+     small mips got wrong (checked on the desktop with that alignment).
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 

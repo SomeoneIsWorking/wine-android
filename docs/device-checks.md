@@ -38,7 +38,7 @@ named pictures) or not run, then what was put back. `--only STEP` runs one step.
 | (in `hades`) | a 5 s system trace of the standing room, read by `timeline.py`: what each of the game's threads runs and waits for in a frame, `hades-timeline.txt`; the trace opens in ui.perfetto.dev | to look at |
 | `frame-cost` | what each render pass of that room costs the GPU, 24 batches of 60 frames, with the clocks, the heat and the caps its heat management sets, each second, in `hades-frame-condition.csv` | the run was fetched and read |
 | `threads` | what Hades' main thread spends its time on in that room, 20 s (`profile.py`); the file holds every thread's samples | to look at |
-| `textures` | `tests/vkcaps`: which of BC1 to BC5 the chip samples right, whatever its driver reports | BC3, the format of all of Hades' art, reads right |
+| `textures` | `tests/vkcaps`: which of BC1 to BC5 and ASTC 4x4 the chip samples right, whatever its driver reports | ASTC 4x4 reads right, to which DXVK encodes BC7, the format of Hades' art |
 | `generator` | openSU's `flow` on 12 frames at 1080p and 720p, its GPU time | under 8.3 ms a real frame |
 | `panel` | `swapchain-bench` with the panel asked for 120 Hz | the panel is at 120 Hz and p50 is under 9 ms |
 | `opensu` | the release-signed openSU build installed in place, then openSU's records 57 (a folder with one loose ROM), 56 (crt-1tap-bloom), 61 (a virtual pad hides the touch controls), 59 (embedded runner) and, with `--stream-game ID`, 58 (a 90 s stream) | each in its line |

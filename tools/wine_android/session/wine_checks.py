@@ -234,7 +234,7 @@ def hades_threads(session: Session, tools: Tools, toolchains: Toolchains) -> Non
 
 
 def textures(session: Session, tools: Tools) -> None:
-    """Which PC texture formats the chip reads right, BC3 above all: all of Hades' art is in it."""
+    """Which texture formats the chip reads right, ASTC above all: DXVK encodes BC7 to it, the format of Hades' art."""
     device = session.device
     program = f"{DEVICE_DIR}-vkcaps"
     session.on_end("vkcaps removed", lambda: device.shell(f"rm -f {program}"))
@@ -242,7 +242,7 @@ def textures(session: Session, tools: Tools) -> None:
     said = device.query(f"chmod 755 {program}; {program}")
     (session.out / "vkcaps.txt").write_text(said)
     right = dict(re.findall(r"texture (\S+) .*reads-right (\d)", said))
-    session.found("1 Hades' BC3 textures", "pass" if right.get("BC3") == "1" else "fail",
+    session.found("1 Hades' textures as ASTC", "pass" if right.get("ASTC4x4") == "1" else "fail",
                   "read right: " + (", ".join(name for name, reads in right.items() if reads == "1") or "none"))
 
 

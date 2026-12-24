@@ -678,7 +678,8 @@ public:
                    {0xff0000c8u, 0xff000064u, 0xff0000bau, 0xff0000c8u});
 
         // One block per BC7 mode with random contents, then one without a mode bit; all 16
-        // texels as bcdec decodes them
+        // texels as bcdec decodes them. Hide textureCompressionASTC_LDR where BC7 is not
+        // sampled, since DXVK encodes it to ASTC otherwise (d3d11_bc7.cpp)
         const struct {
             unsigned block[4];
             unsigned texels[16];
