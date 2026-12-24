@@ -221,8 +221,8 @@ Order on the Maleoon, one fork commit each:
      `d3d11_bc7` checks uploads, mips below 4x4, partial updates, copies and sRGB views, and prints the PSNR for a file of
      blocks. Over 150 Hades textures it is 46.3 dB (38.9 dB for the worst one, 40.9 dB for blocks with alpha and 43.6 dB
      for opaque ones without those of one color; a BC3-class encoder gets 37.0 dB and 35.0 dB on the same blocks).
-     On the tablet the pixels are the same, all checks pass, 134,912 blocks that are not of one color take about 60 ms of
-     GPU time, and the first upload with its compile 0.3 to 1.2 s. Hades' menu, which ended openSU when it loaded
+     On the tablet the pixels are the same, all checks pass, 134,912 blocks that are not of one color take 57 to 152 ms
+     of GPU time as its clock changes, and the first upload with its compile 0.3 to 1.2 s. Hades' menu, which ended openSU when it loaded
      (available memory went from 6.5 GB to 0.8 GB in ten seconds), loads and leaves 3.5 GB available at its lowest
      (2026-12-25). A room in the game is not tried yet.
      To run it on a desktop: RADV offers ASTC with `vk_require_astc=true`, and `dxvk.hideFeatures =
@@ -231,7 +231,7 @@ Order on the Maleoon, one fork commit each:
    - Done (2026-12-24): typeless BC textures without BC support take sRGB views (they were refused), and a copy from an
      uncompressed texture into a BC one decodes or encodes the blocks (they were copied as texels). Uploads that decode in a
      pixel shader read texel buffers at the 256-byte alignment the Maleoon needs, which
-     small mips got wrong (checked on the desktop with that alignment).
+     small mips got wrong (`d3d11_bc7` with ASTC hidden passes on the tablet).
 
 On 2026-12-15, after these steps, DXVK on the tablet names what is still missing:
 
