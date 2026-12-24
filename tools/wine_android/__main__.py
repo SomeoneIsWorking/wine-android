@@ -222,7 +222,7 @@ def main() -> None:
         tools = session.Tools(args.scrcpy, args.generator, args.frames, args.vkcaps,
                               frame_cost.Tool(tc.frame_cost, tc.ndk))
         apks = session.Apks(args.apk, args.debuggable_apk)
-        if not session.unattended(target, args.label, args.only, tools, apks, args.rom, args.stream_game):
+        if not session.unattended(target, args.label, args.only, tools, apks, args.rom, args.stream_game, tc):
             sys.exit(1)
     elif args.command == "x87-compare":
         if not x87.compare(args.reference, args.other):

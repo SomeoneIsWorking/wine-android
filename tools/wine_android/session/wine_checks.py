@@ -11,19 +11,27 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import cycle
 from pathlib import Path
-from statistics import fmean
 
-from .. import bench, frame_cost, games
-from ..config import HOST_PACKAGE
+from .. import bench, frame_cost, games, profile
+from ..config import HOST_PACKAGE, Toolchains
+from .condition import Watch
 from .frames import Intervals, intervals, panel_rate
 from .run import Repeated, Session, background
 
 PANEL = (2800, 1840)
 HADES_SIZE = (1920, 1080)
 GAME_LAYER = "wine client window"
-GPU_CLOCK = "/sys/class/devfreq/gpufreq/cur_freq"
 DEVICE_DIR = "/data/local/tmp/wine-android-session"
-HADES_PROFILE = "files/prefix/drive_c/users/*/Documents/Saved*/Hades/Profile1.sjson"
+HADES_SAVES = "files/prefix/drive_c/users/*/Documents/Saved*/Hades"
+HADES_PROFILE = f"{HADES_SAVES}/Profile1.sjson"
+HADES_LOG = f"{HADES_SAVES}/Hades.log"
+# What Hades logs as it reaches its menu, the save slots and the first room of a new game
+HADES_MENU = "MainMenuScreen.sjson"
+HADES_SLOTS = "Finishing Creating Components For RemoteProfileScreen"
+HADES_ROOM = "-> RoomOpening"
+# A start after a new Wine was installed sets the Windows environment up first
+HADES_MENU_TIMEOUT_S = 300
+HADES_STEP_TIMEOUT_S = 60
 # Half a 60 Hz frame is what generation can have if the game keeps the other half
 GENERATOR_BUDGET_MS = 8.3
 # Batches of 60 frames in the first room, and how long they may take
@@ -74,6 +82,16 @@ def _press(session: Session, display: int, x: int, y: int) -> None:
     session.device.act(f"input -d {display} swipe {x} {y} {x} {y} 150")
 
 
+def _wait_hades(session: Session, said: str, timeout: float) -> None:
+    """Until Hades logged that; its log is a new one for each start."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if said in session.as_app(HOST_PACKAGE, f"cat {HADES_LOG} 2>/dev/null || true"):
+            return
+        time.sleep(1)
+    raise RuntimeError(f"Hades never logged {said!r} in {timeout:.0f} s")
+
+
 def _measure(session: Session, label: str) -> Intervals:
     folder = bench.sample(session.device, "Hades.exe", f"session-{label}", 20)
     timestats = (folder / "timestats.txt").read_text()
@@ -91,13 +109,17 @@ def _enter_first_room(session: Session, tools: Tools, env: Mapping[str, str]) ->
     with background(screen, session.out / "scrcpy.log"):
         time.sleep(4)
         display = _hidden_display(session)
+        session.as_app(HOST_PACKAGE, f"rm -f {HADES_LOG}")
         games.launch(device, "hades-vk", "dxvk", None, dict(env), [], offline=True, display=display,
                      desktop=f"{HADES_SIZE[0]}x{HADES_SIZE[1]}")
-        time.sleep(60)
+        _wait_hades(session, HADES_MENU, HADES_MENU_TIMEOUT_S)
+        time.sleep(4)  # the menu fades in
         _press(session, display, 252, 880)  # Play
-        time.sleep(7)
+        _wait_hades(session, HADES_SLOTS, HADES_STEP_TIMEOUT_S)
+        time.sleep(4)
         _press(session, display, 780, 900)  # the save slot
-        time.sleep(40)
+        _wait_hades(session, HADES_ROOM, HADES_STEP_TIMEOUT_S)
+        time.sleep(40)  # the opening's fall and speech
         device.act(f"am display move-stack {_host_task(session)} 0")
         time.sleep(2)
     time.sleep(6)
@@ -110,25 +132,22 @@ def _first_room(session: Session, tools: Tools, env: Mapping[str, str] | None = 
     session.on_end("Hades' window size, 2800x1840", lambda: set_hades_size(session, PANEL))
     session.on_end("the Wine host app closed", lambda: device.shell(f"am force-stop {HOST_PACKAGE}"))
     set_hades_size(session, HADES_SIZE)
-    # An app is frozen once the panel sleeps, wherever the app is shown
-    with Repeated(lambda: device.act("input keyevent KEYCODE_WAKEUP"), 8):
+    device.wake()
+    # An app is frozen once the panel sleeps, and hidden by the lock screen, wherever the app is shown
+    with Repeated(lambda: device.act("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"), 8):
         _enter_first_room(session, tools, env or {})
         yield
     device.shell(f"am force-stop {HOST_PACKAGE}")
 
 
-def _gpu_mhz(session: Session) -> float:
-    return int(session.device.query(f"cat {GPU_CLOCK}")) / 1e6
-
-
 def hades(session: Session, tools: Tools) -> None:
     device = session.device
     with _first_room(session, tools):
-        standing = _measure(session, "hades-standing")
-        clock = _gpu_mhz(session)
+        with Watch(session, "hades-standing") as condition:
+            standing = _measure(session, "hades-standing")
         session.shot("hades-standing")
         session.found("1 Hades 1080p, standing", "pass" if standing.steady_60() else "fail",
-                      f"{standing}, GPU at {clock:.0f} MHz")
+                      f"{standing}; {condition}")
         sides = cycle((700, 2100))
 
         def strike_and_dash() -> None:
@@ -146,37 +165,36 @@ def hades(session: Session, tools: Tools) -> None:
                       "Zagreus elsewhere in the second")
 
 
-def _measured_run(session: Session, tools: Tools, layer: Path, name: str, options: Mapping[str, str]) -> Path:
+def _measured_run(session: Session, tools: Tools, layer: Path, name: str, options: Mapping[str, str]) -> tuple[Path, Watch]:
     """One start of Hades with the layer in it; its run, fetched."""
     device = session.device
     env = frame_cost.prepare(device, layer, "Hades.exe", options)
-    clocks: list[float] = []
     run = session.out / name
     with _first_room(session, tools, env):
-        # adb's shell may read the clock, an app may not
-        with Repeated(lambda: clocks.append(_gpu_mhz(session)), 1) as reading:
+        with Watch(session, name) as condition:
             frame_cost.wait_for(device, MEASURED_BATCHES, MEASURE_TIMEOUT_S)
         session.shot(name)
         frame_cost.fetch(device, run)
-    if reading.error:
-        raise RuntimeError(f"the GPU's clock could not be read: {reading.error}")
-    (run / "readings.json").write_text(json.dumps({"coreMhz": fmean(clocks)}))
-    return run
+    (run / "readings.json").write_text(json.dumps({"coreMhz": condition.mean("gpu_hz") / 1e6}))
+    return run, condition
 
 
 def hades_frame_cost(session: Session, tools: Tools, layer: Path) -> None:
-    """What each render pass of Hades' first room costs the GPU, and what the timing itself costs there."""
+    """What each render pass of Hades' first room costs the GPU."""
     session.on_end("the layer and its runs removed", lambda: frame_cost.remove(session.device))
-    run = _measured_run(session, tools, layer, "hades-frame", {})
+    run, condition = _measured_run(session, tools, layer, "hades-frame", {"order": "1"})
     said = tools.frame_cost.report("hotspots", run, MEASURED_BATCHES)
     (session.out / "hades-frame.txt").write_text(said)
     session.found("1 Hades' GPU frame", "pass",
-                  f"{said.splitlines()[0]}; all of it: frame_cost.py hotspots {run} --last {MEASURED_BATCHES}")
-    # B leaves the passes untimed: a tile GPU may have to end work early for a timestamp
-    run = _measured_run(session, tools, layer, "hades-timing", {"alternate": "1", "untimed": "1"})
-    said = tools.frame_cost.report("switched", run, MEASURED_BATCHES)
-    (session.out / "hades-timing.txt").write_text(said)
-    session.found("1 Hades' GPU frame, B without timestamps", "pass", said.splitlines()[0])
+                  f"{said.splitlines()[0]}; {condition}; all of it: frame_cost.py hotspots {run} --last {MEASURED_BATCHES}")
+
+
+def hades_threads(session: Session, tools: Tools, toolchains: Toolchains) -> None:
+    """What Hades' main thread does in its first room; the samples of its other threads are in the same file."""
+    with _first_room(session, tools):
+        out = profile.profile(session.device, toolchains, "Hades.exe", f"session-{session.out.name}", 20)
+        session.shot("hades-threads")
+    session.found("1 Hades' main thread", "look", str(out / "summary.txt"))
 
 
 def textures(session: Session, tools: Tools) -> None:
