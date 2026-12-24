@@ -37,7 +37,7 @@ def unattended(device: Device, label: str, only: list[str] | None, tools: Tools,
     steps: dict[str, Callable[[Session], None]] = {
         "host": lambda _: install(device),
         "hades": lambda session: hades(session, tools),
-        "pads": lambda session: pads(session, tools),
+        "pads": pads,
         "frame-cost": lambda session: hades_frame_cost(session, tools, layer),
         "threads": lambda session: hades_threads(session, tools, toolchains),
         "textures": lambda session: textures(session, tools),

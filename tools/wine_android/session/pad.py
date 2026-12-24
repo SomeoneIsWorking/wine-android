@@ -16,6 +16,10 @@ PAD_DESCRIPTOR = bytes.fromhex(
     "05010905a1010509190129101500250175019510810205010930093109320935"
     "1581257f750895048102c0")
 
+# Its buttons as a report's bits
+PAD_A = 1
+PAD_X = 8
+
 
 class Pad:
     def __init__(self, device: Device, tool: subprocess.Popen[str]) -> None:

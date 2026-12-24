@@ -16,7 +16,7 @@ from .. import bench, frame_cost, games, profile, timeline
 from ..config import HOST_PACKAGE, Toolchains
 from .condition import Watch
 from .frames import Intervals, intervals, panel_rate
-from .pad import controller
+from .pad import PAD_A, PAD_X, controller
 from .run import Repeated, Session, background
 
 PANEL = (2800, 1840)
@@ -129,8 +129,8 @@ def _enter_first_room(session: Session, tools: Tools, env: Mapping[str, str]) ->
 
 
 @contextmanager
-def _first_room(session: Session, tools: Tools, env: Mapping[str, str] | None = None) -> Iterator[None]:
-    """Hades at 1920x1080 on the panel, standing in its first room, closed afterwards."""
+def _hades_on_panel(session: Session) -> Iterator[None]:
+    """The panel awake and Hades set to 1920x1080, closed and put back afterwards."""
     device = session.device
     session.on_end("Hades' window size, 2800x1840", lambda: set_hades_size(session, PANEL))
     session.on_end("the Wine host app closed", lambda: device.shell(f"am force-stop {HOST_PACKAGE}"))
@@ -138,9 +138,16 @@ def _first_room(session: Session, tools: Tools, env: Mapping[str, str] | None = 
     device.wake()
     # An app is frozen once the panel sleeps, and hidden by the lock screen, wherever the app is shown
     with Repeated(lambda: device.act("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"), 8):
-        _enter_first_room(session, tools, env or {})
         yield
     device.shell(f"am force-stop {HOST_PACKAGE}")
+
+
+@contextmanager
+def _first_room(session: Session, tools: Tools, env: Mapping[str, str] | None = None) -> Iterator[None]:
+    """Hades at 1920x1080 on the panel, standing in its first room, closed afterwards."""
+    with _hades_on_panel(session):
+        _enter_first_room(session, tools, env or {})
+        yield
 
 
 def hades(session: Session, tools: Tools) -> None:
@@ -171,19 +178,27 @@ def hades(session: Session, tools: Tools) -> None:
                       "Zagreus elsewhere in the second")
 
 
-def pads(session: Session, tools: Tools) -> None:
-    """A controller reaches a game: its stick walks Zagreus, its button strikes."""
-    with _first_room(session, tools), controller(session.device) as pad:
-        pad.play((1, 0, 0), hold=0.3)
-        time.sleep(1)
-        session.shot("pad-before")
+def pads(session: Session) -> None:
+    """A controller alone takes Hades from its menu into the first room, strikes and walks. The game stays on the
+    panel throughout: one moved there from another display gets no controller."""
+    with _hades_on_panel(session), controller(session.device) as pad:
+        session.as_app(HOST_PACKAGE, f"rm -f {HADES_LOG}")
+        games.launch(session.device, "hades-vk", "dxvk", None, {}, [], offline=True,
+                     desktop=f"{HADES_SIZE[0]}x{HADES_SIZE[1]}")
+        _wait_hades(session, HADES_MENU, HADES_MENU_TIMEOUT_S)
+        time.sleep(10)  # the menu fades in
+        pad.play((PAD_A, 0, 0), hold=0.3)
+        _wait_hades(session, HADES_SLOTS, HADES_STEP_TIMEOUT_S)
+        time.sleep(4)
+        pad.play((PAD_A, 0, 0), hold=0.3)
+        _wait_hades(session, HADES_ROOM, HADES_STEP_TIMEOUT_S)
+        time.sleep(48)  # the opening's fall and speech
+        pad.play((PAD_X, 0, 0), hold=0.4)
+        session.shot("pad-struck")
         pad.play((0, 127, 0), hold=1.2)
         session.shot("pad-walked")
-        pad.play((4, 0, 0), hold=0.1)
-        session.shot("pad-struck")
     session.found("1 Hades with a controller", "look",
-                  "pad-before.png, pad-walked.png, pad-struck.png: Zagreus further right in the second, striking in the "
-                  "third, a controller's buttons in the prompts")
+                  "pad-struck.png, pad-walked.png: Zagreus with his sword out, then further right")
 
 
 def _measured_run(session: Session, tools: Tools, layer: Path, name: str, options: Mapping[str, str]) -> tuple[Path, Watch]:
