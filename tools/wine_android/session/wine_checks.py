@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from itertools import cycle
 from pathlib import Path
 
-from .. import bench, frame_cost, games, profile
+from .. import bench, frame_cost, games, profile, timeline
 from ..config import HOST_PACKAGE, Toolchains
 from .condition import Watch
 from .frames import Intervals, intervals, panel_rate
@@ -37,6 +37,8 @@ GENERATOR_BUDGET_MS = 8.3
 # Batches of 60 frames in the first room, and how long they may take
 MEASURED_BATCHES = 24
 MEASURE_TIMEOUT_S = 180
+# How long the system tracer runs in the first room
+TRACED_S = 5
 
 
 @dataclass(frozen=True)
@@ -148,6 +150,9 @@ def hades(session: Session, tools: Tools) -> None:
         session.shot("hades-standing")
         session.found("1 Hades 1080p, standing", "pass" if standing.steady_60() else "fail",
                       f"{standing}; {condition}")
+        said = timeline.report(timeline.record(device, TRACED_S, session.out / "hades-standing.pftrace"), "Hades.exe")
+        (session.out / "hades-timeline.txt").write_text(said)
+        session.found("1 Hades' threads in a frame", "look", str(session.out / "hades-timeline.txt"))
         sides = cycle((700, 2100))
 
         def strike_and_dash() -> None:

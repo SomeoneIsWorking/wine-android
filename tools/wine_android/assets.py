@@ -1,9 +1,10 @@
-"""Release downloads the stage needs, pinned by SHA-256, kept in env-assets/."""
+"""Release downloads the stage and the tools need, pinned by SHA-256, kept in env-assets/."""
 
 from __future__ import annotations
 
 import hashlib
 import tarfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,8 +37,12 @@ class Download:
         if digest != self.sha256:
             archive.unlink()
             raise SystemExit(f"{archive.name}: SHA-256 {digest}, expected {self.sha256}")
-        with tarfile.open(archive) as tar:
-            tar.extractall(unpacked, filter="data")
+        if archive.suffix == ".zip":
+            with zipfile.ZipFile(archive) as packed:
+                packed.extractall(unpacked)
+        else:
+            with tarfile.open(archive) as tar:
+                tar.extractall(unpacked, filter="data")
         return unpacked
 
 
@@ -47,4 +52,11 @@ WINE_MONO = Download(
     "https://github.com/wine-mono/wine-mono/releases/download/wine-mono-11.3.0/"
     "wine-mono-11.3.0-arm64.tar.xz",
     "227cbeef943c71d9bbcbd9d00ea026decbc4ecfb758346f13d2a34a7fd8ecfcf",
+)
+
+# Reads the traces of timeline.py.
+PERFETTO = Download(
+    "perfetto-60.0",
+    "https://github.com/google/perfetto/releases/download/v60.0/linux-amd64.zip",
+    "62c848fba22e66fb870e2832f697ba0a6a7ce91305b2b16454dadf20051d8e10",
 )

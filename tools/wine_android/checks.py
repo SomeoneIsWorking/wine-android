@@ -63,6 +63,11 @@ CHECKS = {
         (WIN32U / "vulkan_images.c",),
         WIN32U_FLAGS,
     ),
+    "copy-queue": Check(
+        REPO / "tests/copy-queue/copy_queue_test.c",
+        (WIN32U / "vulkan_queues.c",),
+        WIN32U_FLAGS,
+    ),
     "vulkan-layer": Check(
         REPO / "tests/vulkan-layer/vulkan_layer_test.c",
         (WIN32U / "vulkan_layer.c",),

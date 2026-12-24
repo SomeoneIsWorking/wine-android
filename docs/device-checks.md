@@ -32,6 +32,7 @@ named pictures) or not run, then what was put back. `--only STEP` runs one step.
 |---|---|---|
 | `host` | installs the host app and what changed in the stage | |
 | `hades` | Hades at 1920x1080 driven to its first room on a hidden display, moved to the panel, 20 s standing and 20 s striking and dashing | at most one frame interval in 200 is longer than 25 ms |
+| (in `hades`) | a 5 s system trace of the standing room, read by `timeline.py`: what each of the game's threads runs and waits for in a frame, `hades-timeline.txt`; the trace opens in ui.perfetto.dev | to look at |
 | `frame-cost` | what each render pass of that room costs the GPU, 24 batches of 60 frames, with the clocks, the heat and the caps its heat management sets, each second, in `hades-frame-condition.csv` | the run was fetched and read |
 | `threads` | what Hades' main thread spends its time on in that room, 20 s (`profile.py`); the file holds every thread's samples | to look at |
 | `textures` | `tests/vkcaps`: what a BC3 texture, the format of all of Hades' art, takes in memory | BC3 takes 8 bits a texel, so the driver does not decode it |

@@ -72,6 +72,14 @@ int main(void)
     vkEnumerateDeviceExtensionProperties( pd, NULL, &n, exts );
     for (uint32_t i = 0; i < n; i++) printf( "ext %s %u\n", exts[i].extensionName, exts[i].specVersion );
 
+    uint32_t families = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties( pd, &families, NULL );
+    VkQueueFamilyProperties *family = calloc( families, sizeof(*family) );
+    vkGetPhysicalDeviceQueueFamilyProperties( pd, &families, family );
+    for (uint32_t i = 0; i < families; i++)
+        printf( "queue family %u: %u queues, flags %#x\n", i, family[i].queueCount, family[i].queueFlags );
+    free( family );
+
     VkPhysicalDeviceVulkan13Features v13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
     VkPhysicalDeviceVulkan12Features v12 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, NULL };
     VkPhysicalDeviceVulkan11Features v11 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, &v12 };
