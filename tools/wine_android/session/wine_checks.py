@@ -16,6 +16,7 @@ from .. import bench, frame_cost, games, profile, timeline
 from ..config import HOST_PACKAGE, Toolchains
 from .condition import Watch
 from .frames import Intervals, intervals, panel_rate
+from .pad import controller
 from .run import Repeated, Session, background
 
 PANEL = (2800, 1840)
@@ -168,6 +169,21 @@ def hades(session: Session, tools: Tools) -> None:
         session.found("1 Hades picture", "look",
                       "hades-standing.png and hades-moving.png: whole, black bars above and below, "
                       "Zagreus elsewhere in the second")
+
+
+def pads(session: Session, tools: Tools) -> None:
+    """A controller reaches a game: its stick walks Zagreus, its button strikes."""
+    with _first_room(session, tools), controller(session.device) as pad:
+        pad.play((1, 0, 0), hold=0.3)
+        time.sleep(1)
+        session.shot("pad-before")
+        pad.play((0, 127, 0), hold=1.2)
+        session.shot("pad-walked")
+        pad.play((4, 0, 0), hold=0.1)
+        session.shot("pad-struck")
+    session.found("1 Hades with a controller", "look",
+                  "pad-before.png, pad-walked.png, pad-struck.png: Zagreus further right in the second, striking in the "
+                  "third, a controller's buttons in the prompts")
 
 
 def _measured_run(session: Session, tools: Tools, layer: Path, name: str, options: Mapping[str, str]) -> tuple[Path, Watch]:

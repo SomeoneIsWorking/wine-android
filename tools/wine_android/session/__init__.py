@@ -11,9 +11,18 @@ from ..config import Toolchains
 from ..device import Device, install
 from .opensu_checks import Apks, opensu
 from .run import Session
-from .wine_checks import Tools, generator, hades, hades_frame_cost, hades_threads, panel_120, textures
+from .wine_checks import (
+    Tools,
+    generator,
+    hades,
+    hades_frame_cost,
+    hades_threads,
+    pads,
+    panel_120,
+    textures,
+)
 
-STEPS = ("host", "hades", "frame-cost", "threads", "textures", "generator", "panel", "opensu")
+STEPS = ("host", "hades", "pads", "frame-cost", "threads", "textures", "generator", "panel", "opensu")
 
 
 def unattended(device: Device, label: str, only: list[str] | None, tools: Tools, apks: Apks, rom: Path,
@@ -28,6 +37,7 @@ def unattended(device: Device, label: str, only: list[str] | None, tools: Tools,
     steps: dict[str, Callable[[Session], None]] = {
         "host": lambda _: install(device),
         "hades": lambda session: hades(session, tools),
+        "pads": lambda session: pads(session, tools),
         "frame-cost": lambda session: hades_frame_cost(session, tools, layer),
         "threads": lambda session: hades_threads(session, tools, toolchains),
         "textures": lambda session: textures(session, tools),

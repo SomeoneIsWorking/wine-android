@@ -9,13 +9,14 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from xml.etree import ElementTree
 
 from ..occupancy import InUse
-from .run import PAD_NAME, Repeated, Session
+from .pad import controller
+from .run import Repeated, Session
 
 PACKAGE = "io.github.someoneisworking.opensu"
 CHANNEL_PORT = 7311
@@ -24,11 +25,6 @@ LOOSE_FOLDER = "opensu-loose-rom"
 SHADER = "crt/crt-1tap-bloom.slangp"
 FRAMES = re.compile(r"(\d+) frames in ([\d.]+) s \(([\d.]+)/s\), ms p50/p95/p99: frame ([^,]+)")
 STORAGE_NAMES = re.compile(r"MatePad|BKY|Dahili|Internal", re.IGNORECASE)
-
-# A HID gamepad: 16 buttons, then two sticks of a byte an axis
-PAD_DESCRIPTOR = bytes.fromhex(
-    "05010905a1010509190129101500250175019510810205010930093109320935"
-    "1581257f750895048102c0")
 
 
 @dataclass(frozen=True)
@@ -267,36 +263,17 @@ def _changed(one: bytes, other: bytes) -> float:
 def pad_hides_touch(session: Session) -> None:
     """61: in the running game a pad's button hides the touch controls, a tap brings them back."""
     device = session.device
-    if "yes" not in device.query("if [ -x /system/bin/hid ]; then echo yes; fi"):
-        raise RuntimeError("this system has no hid tool; do this one with a real controller")
     middle = "input tap 1400 300"
     device.act(middle)
     time.sleep(2)
     touched = _side(session, "61-touched")
-    pad = subprocess.Popen([*device.adb, "shell", "hid", "-"], stdin=subprocess.PIPE, text=True)
-    assert pad.stdin
-    try:
-        def say(**command: object) -> None:
-            pad.stdin.write(json.dumps({"id": 1, **command}) + "\n")
-            pad.stdin.flush()
-
-        say(command="register", name=PAD_NAME, vid=0x1209, pid=0x0001, bus="usb",
-            descriptor=list(PAD_DESCRIPTOR))
-        time.sleep(3)
-        device.occupancy.check()
-        with device.occupancy.lock:
-            for buttons in (1, 0, 1, 0):
-                say(command="report", report=[buttons, 0, 0, 0, 0, 0])
-                time.sleep(0.3)
-            device.occupancy.own_step_done()
+    with controller(device) as pad:
+        pad.play((1, 0, 0), (0, 0, 0), (1, 0, 0), hold=0.3)
         time.sleep(2)
         padded = _side(session, "61-pad")
         device.act(middle)
         time.sleep(2)
         again = _side(session, "61-touched-again")
-    finally:
-        pad.stdin.close()
-        pad.wait(timeout=10)
     hidden, back = _changed(touched, padded), _changed(touched, again)
     session.found("6 openSU 61, pad hides touch", "pass" if hidden > 1 and back < hidden / 4 else "look",
                   f"left side changed {hidden:.1f}% at the pad's button, {back:.1f}% after the tap "
