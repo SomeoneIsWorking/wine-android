@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import csv
 import io
+import itertools
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -64,7 +65,7 @@ def _rows(trace: Path, query: str) -> list[dict[str, str]]:
 
 
 def _intervals(times: list[int]) -> str:
-    gaps = sorted((b - a) / 1e6 for a, b in zip(times, times[1:], strict=False))
+    gaps = sorted((b - a) / 1e6 for a, b in itertools.pairwise(times))
     if not gaps:
         return "no frames"
     counted = Counter(round(gap) for gap in gaps)

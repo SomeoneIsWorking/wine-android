@@ -22,7 +22,9 @@ from .config import HOST_PACKAGE
 from .process import output
 
 if TYPE_CHECKING:
-    from .device import Device  # device imports the stage, which imports the checks' modules
+    from .device import (
+        Device,  # device imports the stage, which imports the checks' modules
+    )
 
 FOLDER = "files/frame-cost"  # in the app's data directory
 LAYER = "libframe_cost.so"

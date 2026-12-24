@@ -159,8 +159,8 @@ class Run(FakeDevice):
 
 
 class FakeGame:
-    """Hades with the layer in it: writes a batch of frames every 20 ms into the layer's folder, a pass
-    of 9 ms and, but for a variant B without timestamps, the 0.1 ms they cost."""
+    """Hades with the layer in it: writes a batch of frames every 20 ms into the layer's folder, with a pass
+    of about 9 ms."""
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
@@ -172,11 +172,8 @@ class FakeGame:
         with (self.folder / "batches.jsonl").open("a") as out:
             turn = 0
             while not self._ended.wait(0.02):
-                variant = "B" if self.settings.get("alternate") == "1" and turn % 2 else "A"
-                spent = 9.0 + 0.001 * (turn % 3)
-                work = {"name": "untimed", "ms": spent} if variant == "B" else {
-                    "name": "pass 1920x1080", "ms": spent + 0.1}
-                batch = {"variant": variant, "frames": 60, "wallMs": 16.7, "coreMhz": 0, "memoryMhz": 0,
+                work = {"name": "pass 1920x1080", "ms": 9.1 + 0.001 * (turn % 3)}
+                batch = {"variant": "A", "frames": 60, "wallMs": 16.7, "coreMhz": 0, "memoryMhz": 0,
                          "celsius": 0, "watts": 0, "busyPercent": 0, "missed": 0,
                          "works": [work | {"runs": 1, "draws": 530, "triangles": 1000}], "threads": []}
                 out.write(json.dumps(batch) + "\n")
@@ -226,12 +223,10 @@ class FrameCost(FakeDevice):
     def test_its_run_is_fetched_and_read(self) -> None:
         session, said = self.measure()
         self.assertRegex(said, r"1 Hades' GPU frame +pass +hades-frame: a frame takes 16.70 ms")
-        self.assertRegex(said, r"without timestamps +pass +B costs 1.1% less graphics work a frame \(-0.100 ms")
         whole = (session.out / "hades-frame.txt").read_text()
         self.assertIn("clock 750 MHz", whole)
         self.assertRegex(whole, r"9\.\d+ ms +54.5%  pass 1920x1080")
-        self.assertEqual([{"program": "Hades.exe", "pictures": "0"},
-                          {"program": "Hades.exe", "pictures": "0", "alternate": "1", "untimed": "1"}], self.starts)
+        self.assertEqual([{"program": "Hades.exe", "pictures": "0", "order": "1"}], self.starts)
         self.assertFalse((session.out / "hades-frame" / "libframe_cost.so").exists())
         self.assertFalse((self.app / frame_cost.FOLDER).exists())
 

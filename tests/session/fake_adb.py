@@ -40,8 +40,9 @@ def main() -> None:
     if command == "am stack list":
         print((folder / "stacks").read_text())
         return
-    if command.startswith("cat ") and command.endswith("/cur_freq"):
-        print((folder / "clock").read_text())
+    if command.startswith("cat /sys/"):
+        for file in command.split()[1:]:
+            print((folder / "clock").read_text().strip() if file.endswith("/cur_freq") else "0")
         return
     with (folder / "commands").open("a") as record:
         record.write(command + "\n")

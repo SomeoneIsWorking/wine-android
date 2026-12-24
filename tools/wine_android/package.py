@@ -18,7 +18,7 @@ import tarfile
 from pathlib import Path
 
 from .config import BUILD, DXVK_SRC, FEX_SRC, REPO, WINE_SRC, Toolchains
-from .process import output, run
+from .process import output
 from .stage import DXVK_DIR, STAGE
 
 OUT = BUILD / "package"
