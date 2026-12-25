@@ -30,11 +30,12 @@ Device commands (adb; --serial picks the device):
                           FEX's translated code, FEX, Wine and the kernel, with its off-CPU waits
                           (profile.py) -> scratch/profile/LABEL-<time>/
   act COMMAND             a shell command that wakes the device, starts an app or sends input
+  free [--wait S]         exits 0 once nobody uses the device, looking again for up to S seconds
   session LABEL           the open device checks in one unattended run (docs/device-checks.md)
                           -> scratch/session/LABEL-<time>/result.txt
 
 A command that wakes the device, starts an app or sends input first checks that nobody uses the device
-(another app on its screen, or a use in the last five minutes that was not this tool's) and stops if so.
+(another app on its screen, or a touch or key on the device itself; occupancy.py) and stops if so.
 
 Host commands:
   d3d-host LABEL [--renderer R]
@@ -165,6 +166,8 @@ def main() -> None:
     game_host.add_argument("--offline", action="store_true", help="start without the Steam account")
     acting = commands.add_parser("act", help="run a device shell command that wakes it, starts an app or sends input")
     acting.add_argument("shell_command", metavar="COMMAND")
+    free = commands.add_parser("free", help="exit 0 once nobody uses the device")
+    free.add_argument("--wait", type=float, default=0.0, metavar="S", help="look again for up to S seconds (default: once)")
     unattended = commands.add_parser("session", help="run the open device checks in one go")
     unattended.add_argument("label")
     unattended.add_argument("--only", action="append", choices=session.STEPS, metavar="STEP",
@@ -217,6 +220,8 @@ def main() -> None:
         profile.profile(target, tc, args.exe, args.label, args.seconds)
     elif args.command == "act":
         target.act(args.shell_command)
+    elif args.command == "free":
+        target.occupancy.wait_until_free(args.wait)
     elif args.command == "session":
         tools = session.Tools(args.scrcpy, args.generator, args.frames, args.vkcaps,
                               frame_cost.Tool(tc.frame_cost, tc.ndk))

@@ -7,12 +7,15 @@ What runs on a device without a person, and what needs one.
 `tools/wine_android/occupancy.py` decides whether somebody uses the device. `Device.act`, the one way the tool wakes
 a device, starts an app or sends input, asks it first and stops with a message when
 
-- the device was used in the last five minutes. Android counts input sent over adb as a use, so the tool
-  keeps the time of its last step (`build/own-step-<serial>.json`) and only a later use is a person's;
-- the screen is on with an app in front that is not the launcher, the lock screen or the tool's own;
-- the device does not say when it was last used.
+- the screen is on with an app in front that is not the launcher, the lock screen, openSU or the tool's own;
+- a touch, a key or a cover switch comes from the device's own input devices (`getevent`) within 15 seconds;
+- the device does not say when it was last used, or its input cannot be listened to.
 
-`act COMMAND` runs a shell command under the same rule.
+It listens only when Android's last user activity is under ten minutes old and not the tool's last step
+(`build/own-step-<serial>.json`). That time alone names nobody: seen on the MatePad on 2026-12-25, input another agent
+sent over adb moves it, and so does a game's window letting the screen go, with nothing from the input devices.
+
+`act COMMAND` runs a shell command under the same rule. `free --wait S` returns once nobody uses the device.
 
 The same question mutes the device (`sound.py`): it presses the mute key when the media volume does not read 0, reads
 it again, and stops with a message if it still is not. The device stays muted; only a session puts the volume back.

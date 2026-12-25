@@ -1,7 +1,8 @@
 """Whether a person uses the device, asked before anything that wakes it, starts an app or sends input.
 
-The device keeps the time of the last user activity, and input sent over adb counts as one too. So
-the time read after each step of this tool's own is kept in a file, and only a later one is a person's.
+The device keeps the time of the last user activity, but input sent over adb by any tool moves it, and so does
+an app that lets the screen go. A recent one that is not this tool's own step is therefore only a question: the
+device's own input devices, which adb never passes through, are listened to, and a touch or key there is a person.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import re
 import signal
 import subprocess
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
@@ -19,11 +21,11 @@ from types import FrameType
 from . import sound
 from .config import HOST_PACKAGE
 
-RECENT_MS = 5 * 60 * 1000
-IDLE_FRONT = ("com.huawei.android.launcher", "com.android.systemui", HOST_PACKAGE)
-# openSU keeps the screen on, so it stays shown long after the player has gone. A pad or a finger on it is use.
-LEFT_OPEN = "io.github.someoneisworking.opensu"
-LEFT_MS = 10 * 60 * 1000
+RECENT_MS = 10 * 60 * 1000
+LISTEN_S = 15
+# openSU keeps the screen on, so it stays shown long after the player has gone
+IDLE_FRONT = ("com.huawei.android.launcher", "com.android.systemui", HOST_PACKAGE,
+              "io.github.someoneisworking.opensu")
 # A touch, key or cover switch; other axes may be sensors
 TOUCHED = re.compile(r"EV_KEY|EV_SW|ABS_MT_")
 
@@ -76,19 +78,38 @@ class Occupancy:
         if app and app not in self.own_apps:
             raise InUse(f"the device is in use: {app} is on its screen")
 
+    def _listen(self) -> None:
+        """Ends the program if a touch or key comes from the device's own input devices in LISTEN_S seconds."""
+        heard = self.query(f"timeout {LISTEN_S} getevent -l 2>&1; true")
+        if "add device" not in heard:
+            raise InUse("the device is left alone: its own input cannot be listened to")
+        for line in heard.splitlines():
+            if line.startswith("/dev/input/") and TOUCHED.search(line):
+                raise InUse(f"the device is in use: someone touches it ({' '.join(line.split())})")
+
     def check(self) -> None:
         """Ends the program if somebody uses the device or its sound cannot be put off."""
         with self.lock:
             power = self.query("dumpsys power")
             at, ago = last_activity(power)
+            self.check_front(power)
             # After a restart the uptime begins again, below the kept one
             if ago < RECENT_MS and not at <= self._own_time() <= at + ago:
-                raise InUse(f"the device is in use: it was last used {ago // 1000} s ago")
-            if ago > LEFT_MS and front_app(self.query("am stack list")) == LEFT_OPEN:
-                self.own_apps.add(LEFT_OPEN)
-            self.check_front(power)
+                self._listen()
+                self.own_step_done()
             if sound.mute(self.query):
                 self.own_step_done()
+
+    def wait_until_free(self, seconds: float) -> None:
+        """Returns once nobody uses the device; ends the program if somebody still does after `seconds`."""
+        end = time.monotonic() + seconds
+        while True:
+            try:
+                return self.check()
+            except InUse:
+                if time.monotonic() >= end:
+                    raise
+            time.sleep(1)
 
 
 class Watch:

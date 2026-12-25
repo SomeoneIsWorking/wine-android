@@ -34,6 +34,9 @@ def main() -> None:
     if command == "getevent -l":
         follow(folder / "events")
         return
+    if command.startswith("timeout ") and "getevent -l" in command:
+        print((folder / "events").read_text())
+        return
     if command == "dumpsys power":
         print((folder / "power").read_text())
         return

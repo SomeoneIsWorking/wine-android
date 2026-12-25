@@ -78,11 +78,27 @@ class Guard(FakeDevice):
             self.device.act("input tap 1 1")
         self.assertEqual(self.commands(), ["input keyevent 164"])
 
-    def test_leaves_a_device_used_lately(self) -> None:
-        self.tell("power", power(900_000, 60_000, awake=False))
-        with self.assertRaisesRegex(occupancy.InUse, "last used 60 s ago"):
+    def touch(self) -> None:
+        with (self.folder / "events").open("a") as events:
+            events.write("/dev/input/event3: EV_ABS       ABS_MT_POSITION_X    000001f4\n")
+
+    def test_leaves_a_device_somebody_touches(self) -> None:
+        self.tell("power", power(900_000, 60_000))
+        self.touch()
+        with self.assertRaisesRegex(occupancy.InUse, "someone touches it"):
             self.device.act("input tap 1 1")
         self.assertEqual(self.commands(), [])
+
+    def test_an_activity_without_a_touch_is_nobodys(self) -> None:
+        self.tell("power", power(900_000, 60_000))
+        self.device.act("input tap 1 1")
+        self.assertEqual(self.commands(), ["input tap 1 1"])
+
+    def test_input_that_cannot_be_listened_to_leaves_the_device_alone(self) -> None:
+        self.tell("power", power(900_000, 60_000))
+        self.tell("events", "")
+        with self.assertRaisesRegex(occupancy.InUse, "cannot be listened to"):
+            self.device.act("input tap 1 1")
 
     def test_leaves_a_device_with_an_app_on_its_screen(self) -> None:
         self.tell("stacks", stacks(GAME))
@@ -96,6 +112,7 @@ class Guard(FakeDevice):
     def test_its_own_input_is_no_use(self) -> None:
         self.device.act("input tap 1 1")
         self.tell("power", power(900_000, 1_000))
+        self.touch()
         self.device.act("input tap 2 2")
         self.tell("power", power(901_000, 500))
         with self.assertRaises(occupancy.InUse):
@@ -104,6 +121,7 @@ class Guard(FakeDevice):
     def test_a_note_from_before_a_restart_does_not_count(self) -> None:
         self.device.act("input tap 1 1")
         self.tell("power", power(20_000, 1_000))
+        self.touch()
         with self.assertRaises(occupancy.InUse):
             self.device.act("input tap 2 2")
 
