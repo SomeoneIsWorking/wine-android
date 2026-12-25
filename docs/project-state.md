@@ -146,6 +146,11 @@ wineserver may bind its socket; the adb shell's context may not (Huawei's SELinu
 `files/` through `run-as`, and deletes there what the stage no longer has: `arm64-v8a` (Wine, FEX,
 FreeType, GnuTLS), `share` (Wine's data, Wine Mono), the DXVK fork in `C:\dxvk` and the benchmarks
 in `C:\bench`.
+Its second activity (`launch --embedded`, `bench --embedded`) runs Wine in a service, `WineDesktop` without an activity,
+and shows the desktop in its own window through `SurfaceControlViewHost`, under a panel of its own.
+It has no launcher icon, and no test app here may have one: it is on devices people use, and the tools
+start it with `am start -n`. A game copied into it is deleted once it has served, and the app is uninstalled when a
+device's tests are done.
 `fumarole` stages fumarole's Windows binaries and the host's account in `C:\fumarole`; `put`
 copies a game folder into the prefix.
 

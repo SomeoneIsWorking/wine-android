@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Wine's WineActivity in a debuggable package: run-as gives tools the app's sandbox, where the
      staged tree lives and wineserver may bind its socket. Target SDK 28 lets it execute files
-     from its data directory. -->
+     from its data directory. No launcher icon: the tools start it by name. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.someoneisworking.winehost">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="28" />
@@ -14,11 +14,16 @@
             android:label="Wine host"
             android:launchMode="singleInstance"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
-            android:screenOrientation="sensorLandscape">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:screenOrientation="sensorLandscape" />
+        <!-- The same Wine in a service, its desktop shown under this app's own interface. -->
+        <activity
+            android:name=".EmbeddedActivity"
+            android:exported="true"
+            android:label="Wine host, embedded"
+            android:launchMode="singleInstance"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <service android:name=".WineService" android:exported="false" android:process=":wine" />
     </application>
 </manifest>

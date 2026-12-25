@@ -58,12 +58,14 @@ class Device:
         """Copies a host file or folder to a path adb's user may write."""
         run([*self.adb, "push", source, target])
 
+    def awake(self) -> bool:
+        return "mWakefulness=Awake" in self.query("dumpsys power")
+
     def wake(self) -> None:
         """Turns the screen on with the keyguard dismissed; a hidden surface never presents."""
         self.act("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
         for _ in range(20):
-            awake = "mWakefulness=Awake" in self.query("dumpsys power")
-            if awake and "isKeyguardShowing=false" in self.query("dumpsys window"):
+            if self.awake() and "isKeyguardShowing=false" in self.query("dumpsys window"):
                 return
             time.sleep(0.5)
         raise SystemExit("the screen stays off or locked; unlock the device and run again")

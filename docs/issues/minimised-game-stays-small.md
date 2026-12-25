@@ -24,3 +24,7 @@ On Windows the player restores the game from the taskbar; Android has none.
 Next: a small full-screen Direct3D 9 program and a second one that opens and closes a window, then a fix where the last
 minimised window is restored when no other can be activated. `ANDROID_ShowWindow` means to keep minimised windows off the
 screen, so why the picture shows at all is to be found as well.
+
+Fix (2026-12-25): `wineandroid.drv` remembers the window minimised last, and restores it once the window shown over it is gone
+and nothing else is shown (`minimized.h`, checked by `check minimized-windows`). A minimised window's small picture is no
+longer drawn. Not yet seen on a device.

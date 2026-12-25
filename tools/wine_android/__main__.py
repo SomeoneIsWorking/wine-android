@@ -126,6 +126,8 @@ def main() -> None:
                         help="the Windows desktop's size, scaled to the display (default: %(default)s)")
     launch.add_argument("--refresh", type=int, metavar="HZ",
                         help="the display's refresh rate while the game is shown (default: the system's, 60)")
+    launch.add_argument("--embedded", action="store_true",
+                        help="Wine in a service, its desktop shown in the host app's own window")
     collect = commands.add_parser("collect", help="save a screenshot and the logs")
     collect.add_argument("game", choices=games.GAMES)
     collect.add_argument("label")
@@ -134,6 +136,7 @@ def main() -> None:
     measure.add_argument("renderer", choices=games.RENDERERS)
     measure.add_argument("label")
     measure.add_argument("--refresh", type=int, metavar="HZ", help="the display's refresh rate during the run")
+    measure.add_argument("--embedded", action="store_true", help="as launch's")
     host_bench = commands.add_parser("bench-host", help="run a bench under this machine's Wine")
     host_bench.add_argument("bench", choices=bench.PROGRAMS)
     host_bench.add_argument("label")
@@ -207,11 +210,11 @@ def main() -> None:
     elif args.command == "launch":
         games.launch(target, args.game, args.renderer, args.winedebug,
                      dict(item.split("=", 1) for item in args.env), args.reg, args.offline, args.display, args.desktop,
-                     args.refresh)
+                     args.refresh, args.embedded)
     elif args.command == "collect":
         games.collect(target, args.game, args.label)
     elif args.command == "bench":
-        bench.measure(target, args.bench, args.renderer, args.label, args.refresh)
+        bench.measure(target, args.bench, args.renderer, args.label, args.refresh, args.embedded)
     elif args.command == "bench-host":
         bench.measure_host(args.bench, args.label)
     elif args.command == "sample":

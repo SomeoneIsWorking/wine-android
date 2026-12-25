@@ -3,7 +3,8 @@
 A device run starts a bench through games.launch, samples the CPU time of each of its threads
 from /proc from the bench's <result>.measuring marker until it exits, and saves the bench's
 frame-time result with the CPU table and SurfaceFlinger's timestats under
-scratch/<bench>/<label>-<time>/. The device is woken for the run and put back to sleep after it.
+scratch/<bench>/<label>-<time>/. A sleeping device is woken for the
+run and put back to sleep after it.
 A host run does the same under this machine's Wine with the fork's x64 DLLs, in a hidden window.
 """
 
@@ -181,22 +182,24 @@ def _cpu_table(first: dict[str, ThreadSample], last: dict[str, ThreadSample],
 
 
 def measure(device: Device, name: str, renderer: str, label: str,
-            refresh: int | None = None) -> Path:
+            refresh: int | None = None, embedded: bool = False) -> Path:
     """Runs a bench once and saves its result; returns the result folder."""
     exe = PROGRAMS[name][1]
     result = games.GAMES[name].args[0]  # C:\logs\<name>.txt
     marker = f"{PREFIX}/drive_c/{result[3:].replace(chr(92), '/')}.measuring"
+    was_awake = device.awake()
     device.wake()
     device.shell("dumpsys SurfaceFlinger --timestats -disable -clear -enable")
     try:
-        games.launch(device, name, renderer, None, {}, [], refresh=refresh)
+        games.launch(device, name, renderer, None, {}, [], refresh=refresh, embedded=embedded)
         cpu = _cpu(DeviceProbe(device, marker), exe)
         timestats = device.query("dumpsys SurfaceFlinger --timestats -dump")
         out = games.collect(device, name, label)
     finally:
         device.shell("dumpsys SurfaceFlinger --timestats -disable -clear")
         device.shell(f"am force-stop {HOST_PACKAGE}")
-        device.sleep()
+        if not was_awake:
+            device.sleep()
     (out / "cpu.txt").write_text(cpu)
     (out / "timestats.txt").write_text(timestats)
     return out

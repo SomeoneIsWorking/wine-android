@@ -30,7 +30,8 @@ def build(tc: Toolchains) -> None:
             "javac", "-source", "11", "-target", "11", "-nowarn",
             "-classpath", tc.android_jar,
             "-d", classes,
-            WINE_SRC / "dlls/wineandroid.drv/WineActivity.java",
+            *sorted((WINE_SRC / "dlls/wineandroid.drv").glob("*.java")),
+            *sorted((HOST_DIR / "java").rglob("*.java")),
         ]
     )
     run(

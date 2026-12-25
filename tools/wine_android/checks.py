@@ -53,6 +53,11 @@ CHECKS = {
         (),
         ("-Wall", "-Wextra", "-Werror", f"-I{WINE_SRC / 'dlls/wineandroid.drv'}"),
     ),
+    "minimized-windows": Check(
+        REPO / "tests/minimized-windows/minimized_windows_test.c",
+        (),
+        ("-Wall", "-Wextra", "-Werror", f"-I{WINE_SRC / 'dlls/wineandroid.drv'}"),
+    ),
     "render-passes": Check(
         REPO / "tests/render-passes/render_passes_test.c",
         (WIN32U / "vulkan_passes.c",),

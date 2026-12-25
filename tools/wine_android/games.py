@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
 RENDERERS = ("wined3d", "dxvk")
 ACTIVITY = f"{HOST_PACKAGE}/org.winehq.wine.WineActivity"
+EMBEDDED_ACTIVITY = f"{HOST_PACKAGE}/.EmbeddedActivity"
 PREFIX = "files/prefix"
 DESKTOP = "1920x1080"  # as openSU gives it
 
@@ -214,9 +215,10 @@ def put(device: Device, source: Path, folder: str) -> None:
 def launch(device: Device, name: str, renderer: str, winedebug: str | None,
            env: dict[str, str], reg: list[list[str]], offline: bool = False,
            display: int | None = None, desktop: str = DESKTOP,
-           refresh: int | None = None) -> None:
+           refresh: int | None = None, embedded: bool = False) -> None:
     """Starts a game, on the device's screen or on another display (one scrcpy --new-display made), with
-    the Windows desktop at a given size, and the display at a refresh rate."""
+    the Windows desktop at a given size, and the display at a refresh rate. Embedded, Wine runs
+    in a service and the host app's own window shows its desktop."""
     game = GAMES[name]
     device.occupancy.check()
     device.shell(f"am force-stop {HOST_PACKAGE}")
@@ -226,7 +228,7 @@ def launch(device: Device, name: str, renderer: str, winedebug: str | None,
     else:
         device.run_as("rm -f files/winedebug")
     device.run_as(f"rm -rf {PREFIX}/drive_c/logs files/log")
-    options = f"-n {ACTIVITY} --es desktop_size {desktop}"
+    options = f"-n {EMBEDDED_ACTIVITY if embedded else ACTIVITY} --es desktop_size {desktop}"
     if refresh:
         options += f" --ei refresh_rate {refresh}"
     if display is None:
