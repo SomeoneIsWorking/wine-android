@@ -96,14 +96,11 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
   clear.
 - `wined3d: Make the Vulkan null buffer's zero fill visible before it is read.` Vertex fetch read
   the buffer after `vkCmdFillBuffer` without a barrier.
-- `win32u: Run an application-set virtual desktop mode at 100% scale.` A DPI-unaware game's 800x600
-  mode on the 360 dpi desktop gave it a 213x160 desktop and pointer positions divided by 3.75.
+- `wineandroid: Run a desktop of its own size at 100% scale.` The activity stretches such a desktop to the window, so
+  the panel's density on top gave a DPI-aware program a 7200x4050 screen on a 1920x1080 desktop and a DPI-unaware one
+  a 213x160 screen in its 800x600 mode. Hosts choose through `desktop_dpi`; `tests/desktop-scale` checks it.
 - `wineandroid: Fit a desktop resized by a mode change to the screen.` One View transform scales the
   picture, and Android maps input through it.
-- `win32u: Run an application-set virtual desktop mode at the setter's DPI.` A DPI-aware game
-  (DXVK's d3d9 makes the process DPI-aware) set 800x600 while the source ran at 96 DPI against the
-  system's 360, so its window landed at 213x160. The mode now runs at the setting thread's DPI,
-  stored as `ModeDpi`; on the MatePad Zuma's window is 800x600 and fills the screen.
 
 The FEX fork (`SomeoneIsWorking/FEX`, branch `android`, on FEX-2611.1) adds:
 

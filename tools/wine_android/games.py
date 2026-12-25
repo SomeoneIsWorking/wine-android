@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 RENDERERS = ("wined3d", "dxvk")
 ACTIVITY = f"{HOST_PACKAGE}/org.winehq.wine.WineActivity"
 PREFIX = "files/prefix"
+DESKTOP = "1920x1080"  # as openSU gives it
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,13 @@ GAMES = {
         folder="rwx-protect",
         arch="x32",
         args=("C:\\logs\\rwx-protect.txt",),
+    ),
+    # tests/desktop-scale: the screen's size against the display mode, before and after a mode change
+    "desktop-scale": Game(
+        exe="desktop_scale.exe",
+        folder="desktop-scale",
+        arch="x32",
+        args=("C:\\logs\\desktop-scale.txt",),
     ),
     # tests/x87: hashes of x87 results, to compare with a run on real hardware (x87-compare)
     "x87": Game(
@@ -206,10 +214,10 @@ def put(device: Device, source: Path, folder: str) -> None:
 
 def launch(device: Device, name: str, renderer: str, winedebug: str | None,
            env: dict[str, str], reg: list[list[str]], offline: bool = False,
-           display: int | None = None, desktop: str | None = None,
+           display: int | None = None, desktop: str = DESKTOP,
            refresh: int | None = None) -> None:
     """Starts a game, on the device's screen or on another display (one scrcpy --new-display made), with
-    the Windows desktop at the display's size or at a given one, and the display at a refresh rate."""
+    the Windows desktop at a given size, and the display at a refresh rate."""
     game = GAMES[name]
     device.occupancy.check()
     device.shell(f"am force-stop {HOST_PACKAGE}")
@@ -219,9 +227,7 @@ def launch(device: Device, name: str, renderer: str, winedebug: str | None,
     else:
         device.run_as("rm -f files/winedebug")
     device.run_as(f"rm -rf {PREFIX}/drive_c/logs files/log")
-    options = f"-n {ACTIVITY}"
-    if desktop:
-        options += f" --es desktop_size {desktop}"
+    options = f"-n {ACTIVITY} --es desktop_size {desktop}"
     if refresh:
         options += f" --ei refresh_rate {refresh}"
     if display is None:

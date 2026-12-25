@@ -121,8 +121,8 @@ def main() -> None:
                         help="start a Steam game without the account, so measuring runs sign in nowhere")
     launch.add_argument("--display", type=int, metavar="ID",
                         help="another display to start on, such as one scrcpy --new-display made; the screen stays as it is")
-    launch.add_argument("--desktop", metavar="WxH",
-                        help="the Windows desktop's size, scaled to the display (default: the display's own)")
+    launch.add_argument("--desktop", metavar="WxH", default=games.DESKTOP,
+                        help="the Windows desktop's size, scaled to the display (default: %(default)s)")
     launch.add_argument("--refresh", type=int, metavar="HZ",
                         help="the display's refresh rate while the game is shown (default: the system's, 60)")
     collect = commands.add_parser("collect", help="save a screenshot and the logs")

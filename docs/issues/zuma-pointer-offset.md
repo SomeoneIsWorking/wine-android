@@ -23,3 +23,8 @@ own coordinates, and the scale to the screen is the one View transform of `zuma-
 Shown on 2026-12-16 (`scratch/zumas-revenge/tap-183913`): `input tap 2100 460` reached Wine as
 `pos 628,150`, which is (2100-173.3)/3.0667 and 460/3.0667. The frame shows the game's cursor at
 the tapped spot. The user confirmed the mouse on the tablet.
+
+Replaced on 2026-12-25: the desktop itself now runs at 96 dpi (`wineandroid: Run a desktop of its own size at 100%
+scale.`), so a mode needs no scale of its own. The earlier fix gave DPI-aware LIMBO a 7200x4050 screen, which it asked
+for as its mode and crashed. `tests/desktop-scale` on the MatePad: every awareness sees the mode's size, at 1920x1080
+and at 800x600.

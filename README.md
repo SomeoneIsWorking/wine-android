@@ -23,6 +23,8 @@ Built with AI assistance (Claude and other LLMs).
 - `tests/probe`: an x86 console program that proves translated code ran.
 - `tests/dll-load`: an x86 program that loads one DLL and looks up one export, for packed DLLs
   whose own loader stub must run under FEX.
+- `tests/desktop-scale`: a Windows program that compares the screen's size with the display mode for each DPI awareness,
+  before and after a mode change (`launch desktop-scale wined3d`).
 - `tests/rwx-protect`: an x86 program that checks `VirtualProtect` and a backward `rep stosb` in
   code that writes its own page, the two FEX and wow64 paths Petite's unpacker needs.
 - `tests/x87`: an x86 program that hashes x87 results for every precision and rounding mode over
