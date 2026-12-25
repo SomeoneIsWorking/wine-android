@@ -1,6 +1,7 @@
 // Draws with Direct3D 9's fixed-function pipeline through DXVK native, as 2D games of its time do:
 // transformed vertices with diffuse and specular colours and one texture, alpha blended.
 // Prints one PASS or FAIL line per check; exits nonzero on any failure.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -57,6 +58,39 @@ uint32_t drawn(IDirect3DDevice9* device, IDirect3DSurface9* target, IDirect3DSur
     return texel;
 }
 
+// One texture stage's operation: what it makes of texture, vertex colour and vertex alpha, each 0 to 1.
+struct Operation {
+    D3DTEXTUREOP op;
+    const char* name;
+    float (*result)(float texture, float colour, float alpha);
+};
+
+constexpr Operation kOperations[] = {
+    {D3DTOP_SELECTARG1, "select the texture", [](float t, float, float) { return t; }},
+    {D3DTOP_SELECTARG2, "select the colour", [](float, float c, float) { return c; }},
+    {D3DTOP_MODULATE, "modulate", [](float t, float c, float) { return t * c; }},
+    {D3DTOP_MODULATE2X, "modulate 2x", [](float t, float c, float) { return t * c * 2; }},
+    {D3DTOP_MODULATE4X, "modulate 4x", [](float t, float c, float) { return t * c * 4; }},
+    {D3DTOP_ADD, "add", [](float t, float c, float) { return t + c; }},
+    {D3DTOP_ADDSIGNED, "add signed", [](float t, float c, float) { return t + c - 0.5f; }},
+    {D3DTOP_ADDSIGNED2X, "add signed 2x", [](float t, float c, float) { return (t + c - 0.5f) * 2; }},
+    {D3DTOP_SUBTRACT, "subtract", [](float t, float c, float) { return t - c; }},
+    {D3DTOP_ADDSMOOTH, "add smooth", [](float t, float c, float) { return t + c - t * c; }},
+    {D3DTOP_BLENDDIFFUSEALPHA, "blend by the vertex alpha",
+     [](float t, float c, float a) { return t * a + c * (1 - a); }},
+};
+
+uint32_t expected(const Operation& operation, uint32_t texel, D3DCOLOR diffuse) {
+    const float alpha = float(diffuse >> 24) / 255;
+    uint32_t colour = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const float value = operation.result(float((texel >> shift) & 0xff) / 255,
+                                             float((diffuse >> shift) & 0xff) / 255, alpha);
+        colour |= uint32_t(std::min(std::max(value, 0.0f), 1.0f) * 255 + 0.5f) << shift;
+    }
+    return colour;
+}
+
 } // namespace
 
 int main() {
@@ -107,5 +141,38 @@ int main() {
     check(near(drawn(device, target, read, 0xffffffff), 0xffff8000), "specular colour added");
     device->SetTexture(0, nullptr);
     check(near(drawn(device, target, read, 0xff204060), 0xff204060), "no texture");
+
+    device->SetRenderState(D3DRS_SPECULARENABLE, FALSE);
+    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    constexpr uint32_t kTexel = 0xff604020;
+    constexpr D3DCOLOR kDiffuse = 0xc0808c50;
+    texture->LockRect(0, &locked, nullptr, 0);
+    *static_cast<uint32_t*>(locked.pBits) = kTexel;
+    texture->UnlockRect(0);
+    device->SetTexture(0, texture);
+    for (const Operation& operation : kOperations) {
+        device->SetTextureStageState(0, D3DTSS_COLOROP, operation.op);
+        const uint32_t got = drawn(device, target, read, kDiffuse) & 0xffffff;
+        const uint32_t wanted = expected(operation, kTexel, kDiffuse);
+        if (!near(got, wanted)) {
+            std::printf("got %06x, wanted %06x\n", got, wanted);
+        }
+        check(near(got, wanted), operation.name);
+    }
+
+    // Some devices have no Vulkan format with the channels of A4R4G4B4 in order
+    IDirect3DTexture9* packed = nullptr;
+    device->CreateTexture(1, 1, 1, 0, D3DFMT_A4R4G4B4, D3DPOOL_MANAGED, &packed, nullptr);
+    check(packed != nullptr, "a 16-bit texture with alpha is made");
+    if (packed != nullptr) {
+        packed->LockRect(0, &locked, nullptr, 0);
+        *static_cast<uint16_t*>(locked.pBits) = 0x369c;
+        packed->UnlockRect(0);
+        device->SetTexture(0, packed);
+        device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+        check(near(drawn(device, target, read, 0xffffffff), 0x6699cc), "its colour");
+        device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE | D3DTA_ALPHAREPLICATE);
+        check(near(drawn(device, target, read, 0xffffffff), 0x333333), "its alpha");
+    }
     return failures == 0 ? 0 : 1;
 }
