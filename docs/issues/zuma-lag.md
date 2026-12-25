@@ -217,50 +217,12 @@ That is 19 to 20 % off. `bench/x87` on the tablet, ns per instruction at 53 bits
 At 64 bits add, multiply and divide are still softfloat's, within 3 % of before; the rest gains as above.
 `tests/x87` gives the same values and status words before and after, in 24960 blocks of 12000 cases, for x86 and for
 x86-64. Snakebird starts, and its first level plays. What a value costs to pass between vector and integer registers
-stays; "x87 values kept as doubles" below looks at leaving that out.
+stays; "x87 values kept as doubles" below leaves that out.
 
-### x87 values kept as doubles: a study, nothing built
+### x87 values kept as doubles, 2026-12-25
 
-Today every x87 value in translated code is an 80-bit pair in a vector register, and each operation is a call into the
-dispatcher that takes it apart and puts it together. Kept as a double, an operation is one host instruction and its
-checks.
-
-What it could give. Reduced precision is this without any check, so it is the ceiling: 0.9 ns against 26.7 for load,
-multiply, add and store, and a Hi-Res load of 69.5 s against 87. At most 17 to 18 s of the 87, then, and less once
-the checks below are paid for. No bench of a checked version exists.
-
-When a double is right, bit for bit:
-
-- The value is one: loaded from a float, a double, or a 16- or 32-bit integer, or the result of such an operation. A
-  64-bit integer or an 80-bit load is not, and stays boxed.
-- Precision is 53 bits and both roundings, x87's and the host's (which carries SSE's), are to nearest. At 24 bits
-  the result also has to be rounded to a float's significand, which is right without a second error only while the
-  operands have 24 bits; Zuma's main thread is there.
-- The result is a normal double or an exact zero. x87 keeps a wider exponent, so overflow and anything near or below the
-  smallest normal double must be caught, before the value is stored or used.
-- No NaN or infinity goes in or comes out.
-
-What it takes:
-
-1. The control word known when code is translated. FEX compiles without it today. Either blocks are compiled per
-   precision and rounding, as a part of the block's key with a check at `fldcw`, or the block tests it on entry and has two
-   bodies.
-2. A kind for each stack slot, boxed or double, in `x87StackOptimizationPass.cpp`. The pass already carries a slot's
-   source and size for plain copies, and already emits the double operations for reduced precision; that mode is
-   chosen for the whole process and would become a choice per value.
-3. A way out in the middle of a block. When a check fails, the slots are boxed, the context is made whole and the
-   operation is done again by the dispatcher's routine, with the rest of the block in boxed form. FEX has no such exit
-   for one operation. This is the hard part: every value live at the check has to be known to the exit.
-4. Boxing at block ends. The pass starts anew in each block and writes the stack to the context, so a loop that keeps
-   values on the x87 stack boxes them on every turn, at about what an operation costs today. Whether the
-   decoder's loops do is not known.
-
-Size: the pass, the register allocator's view of the exits, the block key and the tests, much more than the dispatcher's
-routines, and every update of the fork from FEX would have to carry it. `tests/x87` needs sequences of operations
-added, since a wrong exit shows only between operations.
-
-First step if it is taken up: count, in the decoder's translated blocks, how many x87 operations have both operands from
-floats or doubles in the same block, and how many blocks box at their end. If few qualify, it ends there.
+Built: `docs/plans/x87-as-doubles.md` has the design, the proof and `bench/x87` before and after. The ceiling is what reduced
+precision gave, a Hi-Res load of 69.5 s against 87. The load with it is not timed yet.
 
 ### Ordering is free on Arm's own cores, 2026-12-25
 
