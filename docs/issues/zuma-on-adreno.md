@@ -22,4 +22,5 @@ shown by a small program on the phone without Wine.
   does. `aaudio_get_latency` now reports a third of the device's buffer.
 
 The first two are seen fixed in the game: its loading screen and its name box are drawn. The sound is not yet heard
-with the new driver, and the tablet is not yet rerun with the three.
+with the new driver.
+The tablet was rerun with the three on 2026-12-25 (11.22-5): Zuma's Revenge, LIMBO and Lara Croft start there.
