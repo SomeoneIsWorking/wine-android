@@ -262,6 +262,20 @@ added, since a wrong exit shows only between operations.
 First step if it is taken up: count, in the decoder's translated blocks, how many x87 operations have both operands from
 floats or doubles in the same block, and how many blocks box at their end. If few qualify, it ends there.
 
+### Ordering is free on Arm's own cores, 2026-12-25
+
+`bench/memory-order` on the HONOR 600 (Cortex-A720 and A520), ns per access, mixed:
+
+| core | plain | `ldapur`/`stlur` (FEX's) |
+|---|---|---|
+| A720 (cpu 7) | 0.41 | 0.41 |
+| A720 (cpu 4) | 0.47 | 0.50 |
+| A520 (cpu 0) | 1.31 | 3.25 |
+
+`misses.cpp` on cpu 7: the wavelet patterns in 64 MB are 1.47 plain against 1.69 ordered by rows, and 21.9 against 22.4
+by columns. The third of a load that ordering takes on the MatePad belongs to HiSilicon's cores, so on such a phone x87
+is the largest cost left in FEX.
+
 ### Other ordered sequences on these cores
 
 `bench/memory-order`, mixed, ns per access on cpu 7 / 4 / 0: `ldapur` with `stlur` 2.68 / 3.47 / 3.40, with
