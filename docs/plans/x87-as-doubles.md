@@ -15,34 +15,90 @@ those of an x87.
 
 ## Design
 
-Every x87 value inside a block is one FPR holding a double. A value a double cannot hold is a *tag*: a NaN with a payload
-no x86 value can have, naming a slot of the thread's state where the 80-bit value is. So no value needs a kind known
-ahead, no block needs an exit in its middle and no value crosses a block.
+Inside a block an x87 value is one FPR holding a float or a double that equals it. A value the host's format cannot hold
+is a *tag*: a NaN whose low bits name one of 16 slots of the thread's state, where the 80-bit value is without its sign; the tag's sign bit is
+the value's, so `fchs` and `fabs` need no check. A value just read from a guest float or double is as memory had it: it can
+be denormal or a real NaN, and the pass knows which kind each value is. No block needs an exit in its middle and no
+host float crosses a block. The formats are in `Interface/Core/X87Values.h`, the inline code in `JIT/X87Ops.cpp`, the
+out-of-line code in `Dispatcher/X87Handlers.cpp`.
 
-- An operation is one IR op: the host's double operation, then a check of the result's exponent. Zero, denormal,
-  infinity and NaN go to an out-of-line path; a tag operand gives a NaN and lands there by itself. The check leaves NZCV
-  alone, since guest flags live there: `fmov`, `lsr #52`, `add #1`, `and #0x7fe`, `cbz`.
-- The out-of-line path first accepts a zero that is exact (add and subtract, or an operand that is zero), then widens
-  both operands (a tag from its slot), calls the 80-bit routine there is today and narrows its result: a double when that is exact, else
-  the operation's own slot and its tag.
-- Slots are numbered by the pass, one per operation of a block that can need one. A block with more operations than slots keeps
-  today's form for the rest.
-- Precision and rounding. The control word at translation time is a hint for which form to emit, never an assumption: the code
-  checks it once per block, and again after anything in the block that writes it. When the check fails, or the host's rounding (which carries
-  MXCSR's) is not to nearest, every operation of the block takes the out-of-line path. At 53 bits the double
-  operation is the answer. At 24 bits the double result is rounded to a float's significand, which is
-  right for add, subtract, multiply, divide and square root when both operands have 24 bits (known from where they came
-  from: a float, a 16-bit integer, a 24-bit result), and the range checked is a float's. Other operands and 64 bits take today's routines.
-- Loads of floats, doubles and 32-bit integers are host conversions; a signalling NaN or denormal operand goes
-  out of line where x87 would raise a flag or the conversion would not be exact. Stores to float and double, compares, `fchs`, `fabs`, `fxch` work on doubles, with the tag
-  checked. The status word's flags stay what they are today.
-- At a block's end values are widened to the context, and a value taken from the context is narrowed at its first use.
+- The control word's precision when a block is translated chooses the block's format: floats at 24 bits, doubles at 53, today's
+  80-bit arithmetic at 64. It is a hint, kept correct by a mask (`X87Modes`) computed once per block and again after
+  `fldcw`, `ldmxcsr` or a call out of the block: the exponent bits a result may have, or none when precision, x87 rounding or
+  the host's rounding is not what the code assumes. The host's is read from FPCR, since native ARM64EC code can change it.
+- An operation is the host's, then `fmov`, `lsr`, `add`, `and` with the mask, `cbz`; NZCV has the guest's flags and is left alone. An
+  exponent of 2^-768 (double) or 2^-95 (float) and more passes. That is far above the denormals, so an operand that FPCR.FZ
+  or FIZ read as zero cannot have changed a result that passes; only a sum in double of a float's denormal
+  can, and there `X87MayFlush` is checked. Zeros, tags, infinities and NaNs fail by themselves.
+- 24 bits with a double operand: the operation in double, then rounded to float. That is wrong only when the double is exactly half
+  way between two floats, which goes out of line.
+- The out-of-line code first repeats the operation in doubles with the modes there are now, which answers exact zeros and a precision
+  the block was not translated for. In a block of floats that runs at 53 bits, the slot has the double and the tag says so.
+  The rest widens both operands and calls the 80-bit routine there was before.
+- Slots are allocated by what is on the stack, eight values at most, so a block cannot run out of them.
+- Loads of 16 and 32-bit integers are host conversions. Stores, compares and conversions to integers are host operations at every
+  precision, also at 64 bits when the operand came from a float or a double.
+- `fnstsw` no longer writes the stack back and `fldcw` no longer ends the fast path of a block.
+- At a block's end, and before anything that reads the registers from the context (`fxsave`, `fnsave`, MMX, a call out), values
+  are widened to 80 bits. A value from the context is narrowed at its first use.
+
+## Where a result differs from before
+
+- The invalid flag: arithmetic whose result nothing uses sets it now, as a processor does; it was dropped with the dead code. That is
+  about one program in 180 of `sequences`, and all 572 places in 121 of them have the flag of a Ryzen 5700X.
+- `fxsave` can show other bits in registers it marks empty.
+- As before: the other exception flags are not kept, and an exception in the middle of a block shows the x87 registers of the
+  block's start.
+
+## Results
+
+`tests/x87/sequences.c`, random x87 programs of 12 runs each over all precisions, roundings, MXCSR modes and special
+values, on FEX for Linux under qemu, with and without AFP, and with blocks of 1, 3, 5 and 12 instructions: the same
+values, status words but for the invalid flag, and registers saved by `fnsave` and `fxsave` in every one of 420000
+programs, and in 20000 more on each of the A720 and the HiSilicon cores. `tests/x87/x87.c` gives the same in its 24960
+blocks of 12000 cases, translated first at 24, 53 and 64 bits. FEX's own x87 and MMX tests pass in three block modes
+(1569 runs).
+
+`bench/x87`, ns per instruction, best of three runs before / after:
+
+| | A720 | HiSilicon 0xd02 | HiSilicon 0xd42 |
+|---|---|---|---|
+| 24 bits: add/sub | 12.31 / 2.26 | 13.82 / 2.45 | 17.73 / 3.22 |
+| 24 bits: mul | 9.71 / 2.59 | 10.86 / 2.81 | 14.22 / 3.68 |
+| 24 bits: div | 17.29 / 4.97 | 17.67 / 4.38 | 22.90 / 5.68 |
+| 24 bits: compare | 4.93 / 2.41 | 4.43 / 2.74 | 5.86 / 3.56 |
+| 24 bits: store f32 | 2.75 / 0.84 | 3.25 / 0.54 | 4.15 / 0.82 |
+| 24 bits: store i32 | 3.91 / 1.00 | 3.62 / 1.03 | 4.84 / 1.35 |
+| 24 bits: load, mul, add, store f32 | 26.88 / 1.80 | 26.54 / 1.68 | 35.89 / 2.22 |
+| 53 bits: add/sub | 12.26 / 2.25 | 13.83 / 2.46 | 17.73 / 3.20 |
+| 53 bits: mul | 11.23 / 2.62 | 10.88 / 2.81 | 14.21 / 3.66 |
+| 53 bits: div | 19.84 / 6.54 | 17.70 / 5.60 | 22.95 / 7.23 |
+| 53 bits: compare | 5.00 / 2.40 | 4.45 / 2.75 | 5.88 / 3.56 |
+| 53 bits: store f32 | 2.75 / 1.17 | 3.28 / 1.04 | 4.15 / 1.43 |
+| 53 bits: store i32 | 4.00 / 1.00 | 3.65 / 1.04 | 4.84 / 1.34 |
+| 53 bits: load, mul, add, store f32 | 30.10 / 2.78 | 26.57 / 2.23 | 35.89 / 3.30 |
+| 64 bits: mul | 56.48 / 56.87 | 22.89 / 23.07 | 29.93 / 29.93 |
+| 64 bits: load, mul, add, store f32 | 130.02 / 132.62 | 60.59 / 60.41 | 88.41 / 80.48 |
+| 24 in code of 53 bits: add/sub | 12.23 / 6.21 | 13.83 / 6.18 | 17.73 / 8.73 |
+| 24 in code of 53 bits: mul | 9.76 / 6.72 | 10.89 / 6.57 | 14.22 / 9.22 |
+| 24 in code of 53 bits: div | 16.91 / 10.18 | 17.70 / 9.78 | 22.95 / 13.97 |
+| 24 in code of 53 bits: load, mul, add, store f32 | 26.81 / 13.97 | 26.56 / 16.92 | 35.90 / 21.81 |
+| 53 in code of 24 bits: add/sub | 13.23 / 6.77 | 13.84 / 6.54 | 17.72 / 9.15 |
+| 53 in code of 24 bits: mul | 10.35 / 14.84 | 10.89 / 16.75 | 14.21 / 21.56 |
+| 53 in code of 24 bits: div | 17.01 / 18.68 | 17.70 / 19.65 | 22.94 / 25.28 |
+| 53 in code of 24 bits: load, mul, add, store f32 | 26.83 / 20.38 | 26.56 / 18.59 | 35.90 / 28.56 |
+
+Slow still: 64-bit precision (unchanged), results that are inexact beyond the block's format, sines and the like, and
+code translated at one precision and run at another: still faster than before on these cores except chains of
+multiplications and divisions at 53 bits in code of 24, and slower than before on the phone's A520 (one noisy run, 43
+to 64 ns an addition). Code that ran before Direct3D set 24 bits is such code. Translating a block again when that
+happens would end it.
 
 ## Phases
 
-1. The IR ops, the pass and the JIT for both FEX builds (wow64 and arm64ec), behind nothing: no setting.
-2. `tests/x87` with sequences of operations across every precision, rounding, special value, tag and block boundary,
-   equal to a real x87 bit for bit where today's build is.
-3. `bench/x87` on the A720 and the HiSilicon cores, before and after.
+1. Done: the IR ops, the pass and the JIT for both FEX builds, no setting.
+2. Done: `tests/x87` with sequences.
+3. Done: `bench/x87` on the A720 and the HiSilicon cores.
 4. Zuma's Hi-Res load and Snakebird on a device, before and after; one x86-64 program starts.
-5. If block ends dominate, values carried across a block's own back edge.
+5. If block ends dominate, values carried across a block's own back edge. In `bench/x87` a value that crosses a block's end costs
+   about as much as ten operations.

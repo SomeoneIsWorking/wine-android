@@ -29,7 +29,8 @@ Built with AI assistance (Claude and other LLMs).
   code that writes its own page, the two FEX and wow64 paths Petite's unpacker needs.
 - `tests/x87`: an x86 program that hashes x87 results for every precision and rounding mode over
   ordinary and awkward operands, with SSE's rounding modes set beside it. Run it under this machine's Wine and on the device (`put`, `launch
-  x87`), then `x87-compare` names each operation that is not bit for bit the processor's.
+  x87`), then `x87-compare` names each operation that is not bit for bit the processor's. `sequences.c` there
+  runs random x87 code instead, for what an emulator keeps between instructions.
 - `tests/ddraw-front`: a windowed DirectDraw program that blits an image to the primary surface,
   its left half colour-filled and its right half written through a lock, reads both back and
   prints PASS or FAIL; `d3d-host` runs it with a screenshot under this machine's Wine, with the

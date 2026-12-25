@@ -1,8 +1,9 @@
 // x87 results as hashes, to compare an emulator with real hardware bit for bit.
 // x87.exe OUT [OP CLASS CW MXCSR] writes one line per operation, operand class, control word and
-// MXCSR, or every operand and result of the one named. A line's hashes: values, invalid flag,
-// status word. Built with i686-w64-mingw32-clang -std=c17 -O2 -msse3 -s -o build/x87/x87.exe
-// tests/x87/x87.c
+// MXCSR, or every operand and result of the one named. x87.exe OUT FIRST runs each operation once
+// with the control word FIRST before the rest, for an emulator whose code depends on that. A line's
+// hashes: values, invalid flag, status word. Built with i686-w64-mingw32-clang -std=c17 -O2 -msse3
+// -s -o build/x87/x87.exe tests/x87/x87.c
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -288,8 +289,8 @@ static void hash(uint64_t* h, const void* data, size_t size) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 2 && argc != 6) {
-        fputs("x87.exe OUT [OP CLASS CW MXCSR]\n", stderr);
+    if (argc != 2 && argc != 3 && argc != 6) {
+        fputs("x87.exe OUT [FIRST | OP CLASS CW MXCSR]\n", stderr);
         return 2;
     }
     FILE* out = fopen(argv[1], "w");
@@ -301,6 +302,16 @@ int main(int argc, char** argv) {
     // x87
     static const uint32_t kSse[] = {0x1F80, 0x3F80, 0x5F80, 0x7F80, 0x9FC0};
     const uint32_t plain = kSse[0];
+    if (argc == 3) {
+        const uint16_t first = (uint16_t)strtoul(argv[2], NULL, 16);
+        for (size_t op = 0; op < sizeof(kOps) / sizeof(kOps[0]); op++) {
+            const F80 one = {1ull << 63, 0x3FFF};
+            Result r;
+            __asm__ volatile("fninit\n fldcw %0" : : "m"(first));
+            kOps[op].run(&one, &one, &r);
+        }
+        __asm__ volatile("fninit");
+    }
     for (size_t op = 0; op < sizeof(kOps) / sizeof(kOps[0]); op++) {
         for (int c = 0; c < CLASSES; c++) {
             for (unsigned mode = 0; mode < 60; mode++) {

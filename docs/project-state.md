@@ -110,6 +110,9 @@ The FEX fork (`SomeoneIsWorking/FEX`, branch `android`, on FEX-2611.1) adds:
   self-modifying-code fault read a stale direction flag, so a backward `rep stosb` filled forward.
 - `Dispatcher: x87 arithmetic on ordinary values without softfloat.` Bit for bit the same results
   (`tests/x87`); Zuma's Hi-Res load on the MatePad goes from about 108 to 87 s (`docs/issues/zuma-lag.md`).
+- `x87: arithmetic, compares and conversions on host floats, 80-bit values only where those cannot answer.` The same
+  values bit for bit; a load, multiply, add and store goes from 27 to 1.8 ns at 24 bits and from 30 to 2.8 ns at 53 bits on Cortex-A720
+  (`docs/plans/x87-as-doubles.md`).
 
 ## Building
 
