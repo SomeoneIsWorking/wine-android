@@ -99,6 +99,8 @@ Current focus: Hades at a steady 60 fps at 1080p on the MatePad, then generated 
 - `wineandroid: Run a desktop of its own size at 100% scale.` The activity stretches such a desktop to the window, so
   the panel's density on top gave a DPI-aware program a 7200x4050 screen on a 1920x1080 desktop and a DPI-unaware one
   a 213x160 screen in its 800x600 mode. Hosts choose through `desktop_dpi`; `tests/desktop-scale` checks it.
+- `wine.inf: A program that crashes ends without winedbg's window.` The app that hosts Wine tells the player; the
+  backtrace goes to the log.
 - `wineandroid: Fit a desktop resized by a mode change to the screen.` One View transform scales the
   picture, and Android maps input through it.
 
