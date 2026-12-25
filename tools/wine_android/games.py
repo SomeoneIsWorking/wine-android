@@ -161,10 +161,9 @@ def winestart(game: Game, renderer: str, env: dict[str, str], reg: list[list[str
     lines.append('reg add "HKCU\\Software\\Wine\\Direct3D" /v renderer /d vulkan /f >nul')
     lines += [f'reg add "HKCU\\{key}" /v {value} /t REG_DWORD /d {data} /f >nul' for key, value, data in reg]
     overrides = ",".join(game.dlls)
-    if renderer == "wined3d":
-        if overrides:
-            lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=b")
-    else:
+    if renderer == "wined3d" and overrides:
+        lines.append(f"set WINEDLLOVERRIDES=%WINEDLLOVERRIDES%;{overrides}=b")
+    elif overrides:
         # The ARM64EC build runs natively inside an x64 game
         folder = "arm64ec" if game.arch == "x64" else game.arch
         # beside the program that loads them, which a wrapper may have copied elsewhere

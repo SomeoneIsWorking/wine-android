@@ -4,6 +4,8 @@
 // else fails the run.
 // Writes the results and present-interval percentiles to the result file (first argument, default
 // C:\logs\swapchain_bench.txt), and creates <result>.measuring before the first frame.
+// With "still" or "still-bgra" as the second argument every frame is colour 0x604020 with alpha 0, in RGBA or
+// BGRA images: the window has to show that colour, since Windows ignores a window's alpha.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -21,6 +23,7 @@ inline constexpr uint32_t Frames = 1200;
 inline constexpr uint32_t HideFrame = 600;
 inline constexpr uint32_t ShowFrame = 630;
 inline constexpr uint32_t Images = 3;
+inline constexpr VkClearColorValue StillColor = {{0x60 / 255.0f, 0x40 / 255.0f, 0x20 / 255.0f, 0.0f}};
 
 template <typename Info> Info typed(VkStructureType type)
 {
@@ -58,6 +61,10 @@ private:
 
 class Presenter {
 public:
+    Presenter(bool still, VkFormat format) : m_still(still), m_format(format)
+    {
+    }
+
     bool create(HWND window, uint32_t width, uint32_t height)
     {
         LOAD(vkCreateInstance);
@@ -113,7 +120,7 @@ public:
         auto info = typed<VkSwapchainCreateInfoKHR>(VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR);
         info.surface = surface;
         info.minImageCount = Images;
-        info.imageFormat = VK_FORMAT_R8G8B8A8_UNORM;
+        info.imageFormat = m_format;
         info.imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
         info.imageExtent = {width, height};
         info.imageArrayLayers = 1;
@@ -189,7 +196,7 @@ public:
         vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
                              0, nullptr, 1, &barrier);
         const float level = float(frame % 120) / 120.0f;
-        const VkClearColorValue color = {{level, 0.4f, 1.0f - level, 1.0f}};
+        const VkClearColorValue color = m_still ? StillColor : VkClearColorValue{{level, 0.4f, 1.0f - level, 1.0f}};
         vkCmdClearColorImage(commands, m_images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
         barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         barrier.dstAccessMask = 0;
@@ -246,6 +253,8 @@ private:
                                                                                 : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
     }
 
+    bool m_still;
+    VkFormat m_format;
     Loader m_loader;
     VkDevice m_device = nullptr;
     VkQueue m_queue = nullptr;
@@ -262,7 +271,7 @@ private:
 
 class Run {
 public:
-    explicit Run(const char *resultPath) : m_resultPath(resultPath)
+    Run(const char *resultPath, const std::string &picture) : m_resultPath(resultPath), m_picture(picture)
     {
         QueryPerformanceFrequency(&m_frequency);
     }
@@ -283,7 +292,8 @@ public:
         if (FILE *file = std::fopen((m_resultPath + ".measuring").c_str(), "w")) {
             std::fclose(file);
         }
-        Presenter presenter;
+        Presenter presenter(!m_picture.empty(),
+                            m_picture == "still-bgra" ? VK_FORMAT_B8G8R8A8_UNORM : VK_FORMAT_R8G8B8A8_UNORM);
         bool ok = window && presenter.create(window, uint32_t(width), uint32_t(height));
         uint32_t frame = 0;
         LARGE_INTEGER last;
@@ -329,6 +339,7 @@ private:
     }
 
     std::string m_resultPath;
+    std::string m_picture;
     LARGE_INTEGER m_frequency = {};
     std::vector<double> m_intervalMs;
 };
@@ -337,5 +348,5 @@ private:
 
 int main(int argc, char **argv)
 {
-    return swapchain_bench::Run(argc > 1 ? argv[1] : "C:\\logs\\swapchain_bench.txt").execute() ? 0 : 1;
+    return swapchain_bench::Run(argc > 1 ? argv[1] : "C:\\logs\\swapchain_bench.txt", argc > 2 ? argv[2] : "").execute() ? 0 : 1;
 }
