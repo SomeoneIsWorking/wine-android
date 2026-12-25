@@ -221,8 +221,9 @@ stays; "x87 values kept as doubles" below leaves that out.
 
 ### x87 values kept as doubles, 2026-12-25
 
-Built: `docs/plans/x87-as-doubles.md` has the design, the proof and `bench/x87` before and after. The ceiling is what reduced
-precision gave, a Hi-Res load of 69.5 s against 87. The load with it is not timed yet.
+Built: `docs/plans/x87-as-doubles.md` has the design, the proof and `bench/x87` before and after. With it the
+decoding thread needs 63.5 s of a core on the MatePad, against 65.0 to 66.0 before: 3 %. The rest of the load is the
+16-bit wavelet pass and what ordered stores cost on this chip, and x87 holds at most another 5.6 %.
 
 ### Ordering is free on Arm's own cores, 2026-12-25
 

@@ -64,7 +64,15 @@ Checked on a PC build with `/dev/ntsync` hidden and with it: `tests/sync-stress`
 `ntdll` sync, om, pipe, `kernel32` sync, thread and process tests fail in the same places both ways. `user32` cursoricon has none; msg and
 input fail as they do without the change. Zuma's Revenge starts, loads and shows its title on the MatePad with it.
 
-Left: `WindowFromPoint` while no window changed; element 2. `GetForegroundWindow` needs nothing: it already reads shared
+`WindowFromPoint` (Wine fork 08b3617592e): the desktop's shared memory counts every change of a window's place, order,
+shape or visibility, and a thread that asks for the same point again while the count stands answers from its last list. In a
+PC build with Wine's null display a repeated call takes 5.9 µs against 23.1 for a point that moves. Wine's `user32` win
+and dce tests ran with it: dce has no failure, win one of 68324, in a test of a window destroyed from another thread that
+has not been compared with a build without the change.
+
+Element 2 is dropped: the two `getrusage` calls are about 1 µs of a `PeekMessage`.
+
+Left: `WindowFromPoint` timed on the MatePad. `GetForegroundWindow` needs nothing: it already reads shared
 memory once some window is in front, which the bench has none of. The idle event is one of element 4's now.
 
 Each is shown with `bench/user-calls`, then once in a game. What is not Android's alone is written so that it can go upstream.
