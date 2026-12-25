@@ -66,9 +66,8 @@ input fail as they do without the change. Zuma's Revenge starts, loads and shows
 
 `WindowFromPoint` (Wine fork 08b3617592e): the desktop's shared memory counts every change of a window's place, order,
 shape or visibility, and a thread that asks for the same point again while the count stands answers from its last list. In a
-PC build with Wine's null display a repeated call takes 5.9 µs against 23.1 for a point that moves. Wine's `user32` win
-and dce tests ran with it: dce has no failure, win one of 68324, in a test of a window destroyed from another thread that
-has not been compared with a build without the change.
+PC build with Wine's null display a repeated call takes 5.9 µs against 23.1 for a point that moves. Wine's `user32` dce
+test has no failure with it, and win, run in turn with and without it, fails at the same two of its 68000 checks both ways.
 
 Element 2 is dropped: the two `getrusage` calls are about 1 µs of a `PeekMessage`.
 
