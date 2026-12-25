@@ -23,4 +23,5 @@ shown by a small program on the phone without Wine.
 
 The first two are seen fixed in the game: its loading screen and its name box are drawn. The sound is not yet heard
 with the new driver.
+Published in 11.22-5 on 2026-12-25.
 The tablet was rerun with the three on 2026-12-25 (11.22-5): Zuma's Revenge, LIMBO and Lara Croft start there.
