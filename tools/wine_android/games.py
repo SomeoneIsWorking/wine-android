@@ -96,6 +96,11 @@ GAMES = {
         arch="x32",
         args=("C:\\logs\\desktop-scale.txt",),
     ),
+    # tests/first-picture: windows that open long before they draw, and none for a while
+    "first-picture": Game(
+        exe="first_picture.exe",
+        folder="first-picture",
+    ),
     # tests/x87: hashes of x87 results, to compare with a run on real hardware (x87-compare)
     "x87": Game(
         exe="x87.exe",

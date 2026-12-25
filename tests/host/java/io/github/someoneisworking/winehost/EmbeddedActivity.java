@@ -33,7 +33,8 @@ import android.widget.FrameLayout;
 
 /**
  * Shows the desktop WineService holds under an interface of this process's: a panel that takes the
- * touches on it, while the game gets every other. The extra "panel" shows it from the start; the
+ * touches on it, while the game gets every other,
+ * and a green page while no program shows a picture. The extra "panel" shows it from the start; the
  * volume keys show and hide it.
  */
 public final class EmbeddedActivity extends Activity implements ServiceConnection {
@@ -41,6 +42,7 @@ public final class EmbeddedActivity extends Activity implements ServiceConnectio
 
     private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::handle));
     private SurfaceView game;
+    private View loading;
     private Panel panel;
     private Messenger wine;
     private boolean asked;
@@ -60,6 +62,9 @@ public final class EmbeddedActivity extends Activity implements ServiceConnectio
         game = new SurfaceView(this);
         game.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> laidOut());
         content.addView(game);
+        loading = new View(this);
+        loading.setBackgroundColor(Color.rgb(0, 90, 60));
+        content.addView(loading);
         panel = new Panel(this);
         panel.setVisibility(getIntent().getBooleanExtra("panel", false) ? View.VISIBLE : View.GONE);
         content.addView(panel);
@@ -105,6 +110,7 @@ public final class EmbeddedActivity extends Activity implements ServiceConnectio
             where.putBinder(WineService.TOKEN, game.getHostToken());
             where.putInt(WineService.DISPLAY, getDisplay().getDisplayId());
             where.putString(WineService.DESKTOP_SIZE, getIntent().getStringExtra("desktop_size"));
+            where.putString(WineService.PROGRAM, getIntent().getStringExtra("program"));
             message.setData(where);
             message.replyTo = inbox;
         }
@@ -112,7 +118,11 @@ public final class EmbeddedActivity extends Activity implements ServiceConnectio
     }
 
     private boolean handle(Message message) {
-        if (message.what != WineService.PICTURE) {
+        if (message.what == WineService.PICTURE) {
+            loading.setVisibility(message.arg1 != 0 ? View.GONE : View.VISIBLE);
+            return true;
+        }
+        if (message.what != WineService.VIEW) {
             return false;
         }
         Bundle data = message.getData();

@@ -148,6 +148,9 @@ FreeType, GnuTLS), `share` (Wine's data, Wine Mono), the DXVK fork in `C:\dxvk` 
 in `C:\bench`.
 Its second activity (`launch --embedded`, `bench --embedded`) runs Wine in a service, `WineDesktop` without an activity,
 and shows the desktop in its own window through `SurfaceControlViewHost`, under a panel of its own.
+`WineDesktop.picture_changed` tells the app whether a program shows a picture: a window's first Vulkan or OpenGL frame, or
+more than one colour inside a GDI window's frame. The desktop itself is never drawn. `launch first-picture --embedded`
+and the extra `program` (a program by itself, without a taskbar) show both under a green loading page.
 It has no launcher icon, and no test app here may have one: it is on devices people use, and the tools
 start it with `am start -n`. A game copied into it is deleted once it has served, and the app is uninstalled when a
 device's tests are done.

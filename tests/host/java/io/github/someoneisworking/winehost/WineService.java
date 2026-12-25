@@ -25,11 +25,15 @@ public final class WineService extends Service {
     static final int SHOW = 1;
     static final int RESIZE = 2;
     static final int INPUT = 3;
-    static final int PICTURE = 4;
+    static final int VIEW = 4;
+    /** arg1 1 while a program's window shows a picture. */
+    static final int PICTURE = 5;
     static final String TOKEN = "token";
     static final String DISPLAY = "display";
     static final String DESKTOP_SIZE = "desktop_size";
     static final String SURFACE = "surface";
+    /** Run by itself, on a desktop without a taskbar, instead of winestart.cmd. */
+    static final String PROGRAM = "program";
 
     private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::handle));
     private SurfaceControlViewHost host;
@@ -66,18 +70,29 @@ public final class WineService extends Service {
         Display display = getSystemService(DisplayManager.class).getDisplay(where.getInt(DISPLAY));
         Context context = createDisplayContext(display);
         host = new SurfaceControlViewHost(context, display, where.getBinder(TOKEN));
-        desktop = new Desktop(context, width, height, where.getString(DESKTOP_SIZE));
+        desktop = new Desktop(context, width, height, where.getString(DESKTOP_SIZE), where.getString(PROGRAM));
         desktop.start();
     }
 
     private final class Desktop extends WineDesktop {
         private final Rect bounds;
         private final String size;
+        private final String program;
 
-        Desktop(Context context, int width, int height, String size) {
+        Desktop(Context context, int width, int height, String size, String program) {
             super(context);
             bounds = new Rect(0, 0, width, height);
             this.size = size;
+            this.program = program;
+        }
+
+        @Override
+        protected String[] start_command(String loader, String desktop) {
+            if (program == null) {
+                return super.start_command(loader, desktop);
+            }
+            return new String[] {loader, "c:\\windows\\system32\\explorer.exe",
+                    "/desktop=" + desktop.replaceFirst("^shell,", "host,"), program};
         }
 
         @Override
@@ -98,12 +113,21 @@ public final class WineService extends Service {
         @Override
         protected void show_view(View view) {
             host.setView(view, bounds.width(), bounds.height());
-            Message picture = Message.obtain(null, PICTURE);
+            Message shown = Message.obtain(null, VIEW);
             Bundle data = new Bundle();
             data.putParcelable(SURFACE, host.getSurfacePackage());
-            picture.setData(data);
+            shown.setData(data);
+            tell(shown);
+        }
+
+        @Override
+        protected void picture_changed(boolean shows) {
+            tell(Message.obtain(null, PICTURE, shows ? 1 : 0, 0));
+        }
+
+        private void tell(Message message) {
             try {
-                shower.send(picture);
+                shower.send(message);
             } catch (RemoteException gone) {
                 Log.w("winehost", "the window that shows Wine is gone", gone);
             }
