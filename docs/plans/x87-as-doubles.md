@@ -99,6 +99,23 @@ happens would end it.
 1. Done: the IR ops, the pass and the JIT for both FEX builds, no setting.
 2. Done: `tests/x87` with sequences.
 3. Done: `bench/x87` on the A720 and the HiSilicon cores.
-4. Zuma's Hi-Res load and Snakebird on a device, before and after; one x86-64 program starts.
+4. Zuma's Hi-Res load on the MatePad: done on 2026-12-25, below. Left: Snakebird, and one x86-64 program.
 5. If block ends dominate, values carried across a block's own back edge. In `bench/x87` a value that crosses a block's end costs
    about as much as ten operations.
+
+## Zuma's Hi-Res load, 2026-12-25
+
+On the MatePad inside openSU, 11.22-3's FEX against this one, nothing else changed, in the order old, new, old. The thread
+that decodes the images, processor seconds from its start to its end:
+
+| | old | new | old |
+|---|---|---|---|
+| decoding thread | 66.0 | 63.5 | 65.0 |
+
+So the load is 3 % shorter, not the 18 s expected from the reduced-precision figure of 2026-12-22. That figure was taken when
+the same load needed 87 s; the thread needs 66 now with the same FEX, and x87 is a small part of what is left. Where the
+new code spends it, 3000 stops of the thread 3 to 6 ms apart: 94 % translated code, 5.6 % the dispatcher with its x87
+handlers, FEX, Wine and libc under 1 %. The hottest translated code is the 16-bit wavelet pass and holds no x87 instruction; the samples
+sit on `stlurh` and the ordered load after it (`docs/issues/zuma-lag.md`).
+
+That also settles the block translated at another precision here: its handlers can hold at most those 5.6 %.
