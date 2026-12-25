@@ -64,6 +64,7 @@ Checked on a PC build with `/dev/ntsync` hidden and with it: `tests/sync-stress`
 `ntdll` sync, om, pipe, `kernel32` sync, thread and process tests fail in the same places both ways. `user32` cursoricon has none; msg and
 input fail as they do without the change. Zuma's Revenge starts, loads and shows its title on the MatePad with it.
 
-Left: `WindowFromPoint`, `GetForegroundWindow` and the idle event without the server; element 2.
+Left: `WindowFromPoint` while no window changed; element 2. `GetForegroundWindow` needs nothing: it already reads shared
+memory once some window is in front, which the bench has none of. The idle event is one of element 4's now.
 
 Each is shown with `bench/user-calls`, then once in a game. What is not Android's alone is written so that it can go upstream.
