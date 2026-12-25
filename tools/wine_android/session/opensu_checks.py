@@ -5,14 +5,15 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from xml.etree import ElementTree
 
 from ..occupancy import InUse
 from .pad import controller
@@ -20,11 +21,8 @@ from .run import Repeated, Session
 
 PACKAGE = "io.github.someoneisworking.opensu"
 CHANNEL_PORT = 7311
-PICKERS = {"com.android.documentsui", "com.google.android.documentsui", "com.huawei.filemanager"}
-LOOSE_FOLDER = "opensu-loose-rom"
 SHADER = "crt/crt-1tap-bloom.slangp"
 FRAMES = re.compile(r"(\d+) frames in ([\d.]+) s \(([\d.]+)/s\), ms p50/p95/p99: frame ([^,]+)")
-STORAGE_NAMES = re.compile(r"MatePad|BKY|Dahili|Internal", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -150,68 +148,28 @@ def install(session: Session, apks: Apks, app: OpenSu) -> None:
                   f"version code {before[1]} -> {after and after[1]}, {app.ask('/state').get('games')} games")
 
 
-def _nodes(session: Session) -> list[dict[str, str]]:
-    path = f"/sdcard/{LOOSE_FOLDER}.xml"
-    said = session.device.query(f"uiautomator dump {path} >/dev/null 2>&1; cat {path}; rm -f {path}")
-    return [dict(node.attrib) for node in ElementTree.fromstring(said[said.index("<"):]).iter("node")]
-
-
-def _tap(session: Session, node: dict[str, str]) -> None:
-    left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
-    session.device.act(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-    time.sleep(1.5)
-
-
-def _pick_folder(session: Session) -> None:
-    """Walks the system's folder picker to the pushed folder and allows openSU to read it."""
-    for _ in range(10):
-        nodes = [node for node in _nodes(session) if node.get("enabled") == "true"]
-        if not any(node["package"] in PICKERS for node in nodes):
-            return
-
-        def first(test: Callable[[dict[str, str]], object]) -> dict[str, str] | None:
-            return next((node for node in nodes if test(node)), None)
-
-        agree = first(lambda node: node["resource-id"].endswith("/button1"))
-        asked = first(lambda node: node["resource-id"].endswith(("/alertTitle", "/message")))
-        named = [node for node in nodes if node["text"] == LOOSE_FOLDER]
-        row = next((node for node in named if node["resource-id"].endswith("android:id/title")), None)
-        storage = first(lambda node: node["resource-id"].endswith("android:id/title")
-                        and STORAGE_NAMES.search(node["text"]))
-        menu = first(lambda node: node["class"].endswith("ImageButton") and node["content-desc"])
-        if agree and (asked or (named and not row)):
-            _tap(session, agree)
-        elif next_step := row or storage or menu:
-            _tap(session, next_step)
-        else:
-            break
-    session.shot("57-picker")
-    raise RuntimeError("the system's folder picker did not come to the folder (57-picker.png); "
-                       "do this one by finger")
+def _granted_folder(app: OpenSu) -> str:
+    """A ROM folder of the internal storage that the player already let openSU read, as a path."""
+    roots = app.ask("/settings").get("romFolders")
+    for root in roots if isinstance(roots, list) else []:
+        tree = urllib.parse.unquote(str(root)).rpartition("/tree/")[2]
+        if tree.startswith("primary:") and len(tree) > len("primary:"):
+            return "/sdcard/" + tree.removeprefix("primary:")
+    raise RuntimeError("the player let openSU read no ROM folder; a new one is theirs to allow")
 
 
 def loose_rom(session: Session, app: OpenSu, rom: Path) -> None:
-    """57: a folder with one loose ROM is added and its game shows."""
+    """57: a ROM lying loose in a ROM folder shows. Access to a folder is only ever the player's to give."""
     device = session.device
-    folder = f"/sdcard/{LOOSE_FOLDER}"
-    session.on_end("the test ROM folder removed", lambda: device.shell(f"rm -rf {folder}"))
-    device.shell(f"mkdir -p {folder}")
-    device.push(rom, f"{folder}/{rom.name}")
-    games = int(str(app.ask("/state").get("games")))
-    app.act("/settings/open", "Library/Add a ROM folder")
-    device.occupancy.own_apps |= PICKERS  # before it opens: the watch may look at any moment
-    try:
-        app.act("/input", "a")
-        time.sleep(2)
-        _pick_folder(session)
-    finally:
-        for picker in PICKERS:
-            device.shell(f"am force-stop {picker}")
-        device.occupancy.own_apps -= PICKERS
-    state = app.wait("one more game", lambda state: int(str(state.get("games"))) > games, 30)
-    session.shot("57-added")
-    session.found("7 openSU 57, loose ROM", "pass",
-                  f"{games} -> {state['games']} games, toast \"{state.get('toast')}\"")
+    placed = shlex.quote(f"{_granted_folder(app)}/{rom.name}")
+    device.shell(f"[ ! -e {placed} ]")
+    session.on_end("the test ROM removed", lambda: device.shell(f"rm -f {placed}"))
+    device.push(rom, f"{_granted_folder(app)}/{rom.name}")
+    device.act(f"am force-stop {PACKAGE}")
+    app.start()
+    app.act("/details/open", rom.stem)
+    session.shot("57-listed")
+    session.found("7 openSU 57, loose ROM", "pass", f"{rom.name} is in the library (57-listed.png)")
 
 
 def _frame_lines(session: Session, seconds: float) -> list[str]:

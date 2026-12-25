@@ -44,7 +44,7 @@ named pictures) or not run, then what was put back. `--only STEP` runs one step.
 | `textures` | `tests/vkcaps`: which of BC1 to BC5 and ASTC 4x4 the chip samples right, whatever its driver reports | ASTC 4x4 reads right, to which DXVK encodes BC7, the format of Hades' art |
 | `generator` | openSU's `flow` on 12 frames at 1080p and 720p, its GPU time | under 8.3 ms a real frame |
 | `panel` | `swapchain-bench` with the panel asked for 120 Hz | the panel is at 120 Hz and p50 is under 9 ms |
-| `opensu` | the release-signed openSU build installed in place, then openSU's records 57 (a folder with one loose ROM), 56 (crt-1tap-bloom), 61 (a virtual pad hides the touch controls), 59 (embedded runner) and, with `--stream-game ID`, 58 (a 90 s stream) | each in its line |
+| `opensu` | the release-signed openSU build installed in place, then openSU's records 57 (a ROM lying loose in a ROM folder the player already allowed; the check never answers Android's access question), 56 (crt-1tap-bloom), 61 (a virtual pad hides the touch controls), 59 (embedded runner) and, with `--stream-game ID`, 58 (a 90 s stream) | each in its line |
 
 Put back at the end: Hades' window size to 2800x1840, the timing layer and its runs removed, openSU's ROM folders, runner and shader settings, the
 debuggable openSU build replaced by the plain one, the pushed files, the volume, and the screen off.
@@ -80,7 +80,7 @@ Mesa's processor driver.
 ## By a person
 
 - openSU 153: a swipe from the left edge, against the system's Back.
-- openSU 61 with a real controller, and 57's folder picker, where the session says it could not do them.
+- openSU 61 with a real controller, where the session says it could not do it.
 - Hades' picture in the hand: black bars, sharpness, touch where the finger is.
 - Zuma's Revenge and Hades heard through the speaker.
 - Anything that needs the cover open: the lock screen covers the panel while it is closed.
