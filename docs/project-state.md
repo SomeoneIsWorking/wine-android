@@ -170,6 +170,12 @@ Test devices: Huawei MatePad (BKY-W09), Kirin T90A, Mali-class `hvgr` Vulkan, An
 39-bit address space; HONOR 600 (VKJ-NX9), Snapdragon 7 Gen 4 (SM7750, Adreno), Android 17, 8 GB.
 
 Baseline: the same game on Wine + FEX on desktop ARM64 Linux.
+- `win32u: Create plain buffers for 32-bit mappings on Adreno`, whose driver binds hardware buffers only to
+  imported memory, and `wineaaudio: Report a latency that covers the mixer's largest pull`, so DirectSound keeps
+  enough queued (`docs/issues/zuma-on-adreno.md`).
+- `wineandroid: Open the system's keyboard for a touch where the text cursor shows.` The activity gives the
+  keyboard an input connection only while it is wanted, moves the picture above it, and sends letters no key
+  types as Unicode input. Hosts open it themselves through `show_screen_keyboard`. Not yet seen on a device.
 - `win32u: Map WoW64 host-visible memory through Android hardware buffers.` The Maleoon driver has
   neither placed maps nor host pointer imports, so a 32-bit process could not reach GPU memory.
   Host-visible memory is a BLOB `AHardwareBuffer` whose dma-buf win32u maps below 4GB: uncached for
